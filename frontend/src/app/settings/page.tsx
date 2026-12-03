@@ -368,6 +368,12 @@ export default function SettingsPage() {
     })).filter((group) => group.categories.length > 0);
   }, [filteredCategories]);
 
+  const saveLocal = (entries: Record<string, unknown>) => {
+    if (typeof window !== 'undefined') {
+      Object.entries(entries).forEach(([k, v]) => localStorage.setItem(k, String(v)));
+    }
+  };
+
   // Handler: Save Profile
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -386,13 +392,13 @@ export default function SettingsPage() {
         portfolio_url: portfolioUrl,
       });
 
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('user_phone', phone);
-        localStorage.setItem('cand_headline', careerHeadline);
-        localStorage.setItem('cand_domicile', domicile);
-        localStorage.setItem('cand_salary', expectedSalary);
-        localStorage.setItem('cand_portfolio', portfolioUrl);
-      }
+      saveLocal({
+        user_phone: phone,
+        cand_headline: careerHeadline,
+        cand_domicile: domicile,
+        cand_salary: expectedSalary,
+        cand_portfolio: portfolioUrl,
+      });
       setProfileSuccess(true);
       setTimeout(() => setProfileSuccess(false), 3000);
     } catch (err: any) {
@@ -435,11 +441,11 @@ export default function SettingsPage() {
   // Handler: Save Preferences
   const handleSavePreferences = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('pref_timezone', timezone);
-      localStorage.setItem('pref_date_format', dateFormat);
-      localStorage.setItem('pref_default_landing', defaultLanding);
-    }
+    saveLocal({
+      pref_timezone: timezone,
+      pref_date_format: dateFormat,
+      pref_default_landing: defaultLanding,
+    });
     triggerAutosave();
   };
 
@@ -460,27 +466,22 @@ export default function SettingsPage() {
     if (newDensity) setDensity(newDensity);
     if (newFontSize) setFontSize(newFontSize);
 
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('pref_theme', t);
-      localStorage.setItem('pref_accent', a);
-      localStorage.setItem('pref_density', d);
-      localStorage.setItem('pref_font_size', f);
-    }
+    saveLocal({ pref_theme: t, pref_accent: a, pref_density: d, pref_font_size: f });
     triggerAutosave();
   };
 
   // Handler: Toggle Notifications
   const handleToggleNotification = (key: string, value: boolean) => {
-    if (key === 'email') setEmailAlerts(value);
-    if (key === 'push') setPushAlerts(value);
-    if (key === 'inApp') setInAppAlerts(value);
-    if (key === 'jobWA') setJobAlertsWA(value);
-
-    if (typeof window !== 'undefined') {
-      if (key === 'email') localStorage.setItem('notif_email', String(value));
-      if (key === 'push') localStorage.setItem('notif_push', String(value));
-      if (key === 'inApp') localStorage.setItem('notif_inapp', String(value));
-      if (key === 'jobWA') localStorage.setItem('cand_job_alerts', String(value));
+    const map: Record<string, [React.Dispatch<React.SetStateAction<boolean>>, string]> = {
+      email: [setEmailAlerts, 'notif_email'],
+      push: [setPushAlerts, 'notif_push'],
+      inApp: [setInAppAlerts, 'notif_inapp'],
+      jobWA: [setJobAlertsWA, 'cand_job_alerts'],
+    };
+    const target = map[key];
+    if (target) {
+      target[0](value);
+      saveLocal({ [target[1]]: value });
     }
     triggerAutosave();
   };
@@ -488,18 +489,18 @@ export default function SettingsPage() {
   // Handler: Save Workspace & Organization
   const handleSaveWorkspace = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('company_name', companyName);
-      localStorage.setItem('company_industry', industry);
-      localStorage.setItem('company_size', companySize);
-      localStorage.setItem('company_website', website);
-      localStorage.setItem('company_address', address);
-      localStorage.setItem('sys_min_kraepelin', String(minKraepelin));
-      localStorage.setItem('sys_min_match', String(minMatchScore));
-      localStorage.setItem('sys_unique_code', String(uniqueCodeEnabled));
-      localStorage.setItem('sys_hotline', hotlinePhone);
-      localStorage.setItem('sys_maintenance', String(maintenanceMode));
-    }
+    saveLocal({
+      company_name: companyName,
+      company_industry: industry,
+      company_size: companySize,
+      company_website: website,
+      company_address: address,
+      sys_min_kraepelin: minKraepelin,
+      sys_min_match: minMatchScore,
+      sys_unique_code: uniqueCodeEnabled,
+      sys_hotline: hotlinePhone,
+      sys_maintenance: maintenanceMode,
+    });
 
     await updateUser({
       company_name: companyName,
@@ -514,12 +515,12 @@ export default function SettingsPage() {
   // Handler: Save Automation Rules
   const handleSaveAutomation = (e: React.FormEvent) => {
     e.preventDefault();
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('auto_kraepelin', String(autoGradingKraepelin));
-      localStorage.setItem('auto_interview', String(autoInterviewInvite));
-      localStorage.setItem('auto_threshold_reject', String(thresholdAutoReject));
-      localStorage.setItem('auto_backup', String(scheduledBackup));
-    }
+    saveLocal({
+      auto_kraepelin: autoGradingKraepelin,
+      auto_interview: autoInterviewInvite,
+      auto_threshold_reject: thresholdAutoReject,
+      auto_backup: scheduledBackup,
+    });
     triggerAutosave();
   };
 
@@ -610,24 +611,21 @@ export default function SettingsPage() {
     setAutoGradingKraepelin(DEFAULT_PREFERENCES.autoGradingKraepelin);
     setAutoInterviewInvite(DEFAULT_PREFERENCES.autoInterviewInvite);
 
-    if (typeof window !== 'undefined') {
-      const defaultsMap: Record<string, string | boolean> = {
-        app_language: DEFAULT_PREFERENCES.language,
-        pref_timezone: DEFAULT_PREFERENCES.timezone,
-        pref_date_format: DEFAULT_PREFERENCES.dateFormat,
-        pref_default_landing: DEFAULT_PREFERENCES.defaultLanding,
-        pref_theme: DEFAULT_PREFERENCES.theme,
-        pref_accent: DEFAULT_PREFERENCES.accentColor,
-        pref_density: DEFAULT_PREFERENCES.density,
-        pref_font_size: DEFAULT_PREFERENCES.fontSize,
-        notif_email: DEFAULT_PREFERENCES.emailAlerts,
-        notif_push: DEFAULT_PREFERENCES.pushAlerts,
-        cand_job_alerts: DEFAULT_PREFERENCES.jobAlertsWA,
-        auto_kraepelin: DEFAULT_PREFERENCES.autoGradingKraepelin,
-        auto_interview: DEFAULT_PREFERENCES.autoInterviewInvite,
-      };
-      Object.entries(defaultsMap).forEach(([k, v]) => localStorage.setItem(k, String(v)));
-    }
+    saveLocal({
+      app_language: DEFAULT_PREFERENCES.language,
+      pref_timezone: DEFAULT_PREFERENCES.timezone,
+      pref_date_format: DEFAULT_PREFERENCES.dateFormat,
+      pref_default_landing: DEFAULT_PREFERENCES.defaultLanding,
+      pref_theme: DEFAULT_PREFERENCES.theme,
+      pref_accent: DEFAULT_PREFERENCES.accentColor,
+      pref_density: DEFAULT_PREFERENCES.density,
+      pref_font_size: DEFAULT_PREFERENCES.fontSize,
+      notif_email: DEFAULT_PREFERENCES.emailAlerts,
+      notif_push: DEFAULT_PREFERENCES.pushAlerts,
+      cand_job_alerts: DEFAULT_PREFERENCES.jobAlertsWA,
+      auto_kraepelin: DEFAULT_PREFERENCES.autoGradingKraepelin,
+      auto_interview: DEFAULT_PREFERENCES.autoInterviewInvite,
+    });
 
     setConfirmResetOpen(false);
     triggerAutosave();
@@ -662,39 +660,25 @@ export default function SettingsPage() {
   };
 
   // Category Icon Resolver
+  const CATEGORY_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+    account: User,
+    preferences: Sliders,
+    appearance: Palette,
+    notifications: Bell,
+    security: Lock,
+    workspace: Building,
+    billing: CreditCard,
+    integrations: Share2,
+    automation: Cpu,
+    data: Database,
+    developer: Key,
+    privacy: ShieldAlert,
+    help: HelpCircle,
+    about: Info,
+  };
   const renderCategoryIcon = (id: string, className = 'w-4 h-4') => {
-    switch (id) {
-      case 'account':
-        return <User className={className} />;
-      case 'preferences':
-        return <Sliders className={className} />;
-      case 'appearance':
-        return <Palette className={className} />;
-      case 'notifications':
-        return <Bell className={className} />;
-      case 'security':
-        return <Lock className={className} />;
-      case 'workspace':
-        return <Building className={className} />;
-      case 'billing':
-        return <CreditCard className={className} />;
-      case 'integrations':
-        return <Share2 className={className} />;
-      case 'automation':
-        return <Cpu className={className} />;
-      case 'data':
-        return <Database className={className} />;
-      case 'developer':
-        return <Key className={className} />;
-      case 'privacy':
-        return <ShieldAlert className={className} />;
-      case 'help':
-        return <HelpCircle className={className} />;
-      case 'about':
-        return <Info className={className} />;
-      default:
-        return <SettingsIcon className={className} />;
-    }
+    const Icon = CATEGORY_ICONS[id] || SettingsIcon;
+    return <Icon className={className} />;
   };
 
   const currentCategoryObj = SETTINGS_CATEGORIES.find((c: SettingsCategory) => c.id === activeCategory);

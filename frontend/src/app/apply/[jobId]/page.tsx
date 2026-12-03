@@ -149,9 +149,9 @@ function ApplyJobContent() {
           <CardTitle className="text-xl sm:text-2xl font-extrabold text-slate-950">
             {isEn ? 'Apply Position:' : 'Kirim Lamaran:'} {job?.title || '...'}
           </CardTitle>
-          {job?.expand?.employer_id?.company_name && (
+          {(job?.expand?.employer_id?.company_name || job?.company_name) && (
             <p className="text-xs sm:text-sm font-semibold text-slate-600 mt-1">
-              {job.expand.employer_id.company_name}
+              {job?.expand?.employer_id?.company_name || job?.company_name}
             </p>
           )}
         </CardHeader>

@@ -99,7 +99,8 @@ function JobDetailContent() {
     );
   }
 
-  const keywords = Array.isArray(job.requirements_keywords) ? job.requirements_keywords as string[] : [];
+  const rawKeywords = job.requirements_keywords ?? job.requirements;
+  const keywords = Array.isArray(rawKeywords) ? rawKeywords as string[] : [];
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-3xl pb-28 sm:pb-8">
@@ -134,7 +135,7 @@ function JobDetailContent() {
           </div>
           <p className="text-xs sm:text-sm font-semibold text-slate-600 flex items-center gap-1.5">
             <Building2 className="w-4 h-4 text-amber-600 shrink-0" />
-            <span>{job.expand?.employer_id?.company_name || (isEn ? 'Employer Company' : 'Perusahaan Mitra Industri')}</span>
+            <span>{job.expand?.employer_id?.company_name || job.company_name || (isEn ? 'Employer Company' : 'Perusahaan Mitra Industri')}</span>
             {job.expand?.employer_id?.business_sector && ` · ${job.expand.employer_id.business_sector}`}
           </p>
         </CardHeader>
@@ -203,7 +204,7 @@ function JobDetailContent() {
         <div className="sm:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/90 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] shadow-[0_-4px_20px_rgba(0,0,0,0.08)] flex items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
             <p className="text-xs font-bold text-slate-900 truncate leading-snug">{job.title}</p>
-            <p className="text-[11px] text-slate-500 truncate">{job.expand?.employer_id?.company_name || 'Mitra Industri'}</p>
+            <p className="text-[11px] text-slate-500 truncate">{job.expand?.employer_id?.company_name || job.company_name || 'Mitra Industri'}</p>
           </div>
           <Link href={`/apply/${job.id}`} className="shrink-0">
             <Button size="sm" className="bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs px-5 h-10 rounded-xl shadow-xs touch-manipulation">

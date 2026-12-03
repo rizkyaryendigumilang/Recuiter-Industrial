@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { cachedPbGetFullList } from '@/lib/pocketbase';
-import { FALLBACK_SERVICES_CATALOG } from '@/lib/mock-data';
+import { FALLBACK_SERVICES_CATALOG, FALLBACK_INDUSTRIAL_JOBS } from '@/lib/mock-data';
 import { Button } from '@/components/ui/button';
 import { useEffect, useState } from 'react';
 import { StageshowHeroConsole } from './stageshow-hero-console';
@@ -33,68 +33,12 @@ export const FALLBACK_SERVICES = Object.values(FALLBACK_SERVICES_CATALOG).filter
   s.id.startsWith('fb-')
 );
 
-export const FALLBACK_JOBS = [
-  {
-    id: 'fb-j1',
-    title: 'Teknisi Maintenance & Otomasi PLC (Siemens / Omron)',
-    description: 'Perawatan rutin mesin PLC S7-1200, perbaikan sensor mesin, instalasi panel listrik 3 fasa, dan sistem hidrolik pabrik.',
-    requirements_keywords: ['PLC Siemens S7', 'Panel Listrik 3 Fasa', 'Hidrolik & Pneumatik', 'Perawatan Mesin'],
-    is_featured: true,
-    location: 'Cikarang (Kawasan MM2100)',
-    salary: 'Rp 6.800.000 - Rp 8.500.000',
-    expand: { employer_id: { company_name: 'PT Cikarang Presisi Parts' } }
-  },
-  {
-    id: 'fb-j2',
-    title: 'Operator CNC Milling & Machining Center (3-Axis)',
-    description: 'Persiapan alat perkakas, menjalankan program G-Code mesin CNC, dan memeriksa ukuran benda kerja dengan ketelitian 0.01mm.',
-    requirements_keywords: ['Mesin CNC Milling', 'Jangka Sorong & Mikrometer', 'Gambar Teknik', 'ISO 9001:2015'],
-    is_featured: true,
-    location: 'Karawang (Kawasan KIIC)',
-    salary: 'Rp 5.500.000 - Rp 6.800.000',
-    expand: { employer_id: { company_name: 'PT Karawang Precision Tools' } }
-  },
-  {
-    id: 'fb-j3',
-    title: 'Supervisor QA/QC & Ahli K3 Umum Kemnaker',
-    description: 'Menjaga keselamatan kerja di area pabrik dan memastikan mutu produk sesuai standar pengiriman ekspor.',
-    requirements_keywords: ['Ahli K3 Umum', 'ISO 9001:2015', '7 QC Tools', 'Inspeksi Mutu'],
-    is_featured: true,
-    location: 'Cilegon (Kawasan Krakatau)',
-    salary: 'Rp 8.000.000 - Rp 11.000.000',
-    expand: { employer_id: { company_name: 'PT Indo Steel Heavy Fabrikasi' } }
-  },
-  {
-    id: 'fb-j4',
-    title: 'Operator Forklift Gudang Raw Material (SIO Kemnaker)',
-    description: 'Bongkar muat bahan baku industri di rak gudang ketinggian 6 meter dengan mengutamakan keselamatan operasional.',
-    requirements_keywords: ['SIO Forklift', 'Gudang FIFO', 'Keselamatan Kerja', 'Stok Gudang'],
-    is_featured: false,
-    location: 'Cikarang (Kawasan Jababeka 1)',
-    salary: 'Rp 5.200.000 - Rp 6.200.000',
-    expand: { employer_id: { company_name: 'PT Cikarang Multi Logistics' } }
-  },
-  {
-    id: 'fb-j5',
-    title: 'Staff PPIC (Perencanaan Produksi & Kontrol Stok)',
-    description: 'Menyusun jadwal produksi mingguan pabrik, memantau ketersediaan bahan baku, dan efisiensi waktu kerja mesin.',
-    requirements_keywords: ['PPIC', 'Sistem ERP / SAP', 'Kaizen / 5S', 'Jadwal Produksi'],
-    is_featured: true,
-    location: 'Karawang (Surya Cipta)',
-    salary: 'Rp 6.000.000 - Rp 7.500.000',
-    expand: { employer_id: { company_name: 'PT Astra Otoparts Component' } }
-  },
-  {
-    id: 'fb-j6',
-    title: 'Welder Fabrikasi Struktur Baja 3G / 6G (SMAW & GTAW)',
-    description: 'Pengelasan pipa tekanan tinggi dan konstruksi rangka baja yang lolos uji tanpa cacat (NDT) standar mutu ASME.',
-    requirements_keywords: ['Pengelasan 3G/6G', 'SMAW & GTAW', 'Uji NDT', 'Keselamatan Las'],
-    is_featured: false,
-    location: 'Gresik (Kawasan JIIPE)',
-    salary: 'Rp 6.500.000 - Rp 8.000.000',
-    expand: { employer_id: { company_name: 'PT Nusantara Boiler & Vessel' } }
-  }
-];
+export const FALLBACK_JOBS = FALLBACK_INDUSTRIAL_JOBS.map((j) => ({
+  ...j,
+  salary: j.salary_range,
+  requirements_keywords: j.requirements,
+  expand: { employer_id: { company_name: j.company_name } },
+}));
 
 interface HomeViewProps {
   initialServices?: any[];
