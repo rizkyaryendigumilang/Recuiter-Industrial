@@ -25,31 +25,6 @@ import {
   ExternalLink,
 } from "lucide-react";
 
-// Default fallback services if PocketBase is offline
-const FALLBACK_SERVICES: Record<string, any> = {
-  'b2b-retainer': {
-    id: 'b2b-retainer',
-    category: 'Pilar A: B2B Layanan HR Pabrik',
-    title: 'Paket Retainer HR & Rekrutmen Pabrik Bulanan',
-    price: 3500000,
-    description: 'Pendampingan rekrutmen operator pabrik, evaluasi kepatuhan K3/ISO, dan konsultasi hubungan industrial.',
-  },
-  'career-clinic': {
-    id: 'career-clinic',
-    category: 'Pilar B: Klinik Karier & Audit Resume',
-    title: 'Audit Resume & Simulasi Wawancara HR Pabrik',
-    price: 150000,
-    description: 'Sesi privat 60 menit perbaikan resume teknik, latihan pertanyaan user industri, dan strategi nego gaji.',
-  },
-  'counseling': {
-    id: 'counseling',
-    category: 'Pilar C: Psikologi Terapan & Konseling',
-    title: 'Sesi Konseling Kerja & Manajemen Stres Shift',
-    price: 250000,
-    description: 'Konseling privat bersama psikolog berlisensi untuk mengatasi burnout, stres kerja shift malam, dan dinamika tim.',
-  },
-};
-
 export default function BookingPage() {
   return (
     <Suspense
@@ -89,16 +64,13 @@ function BookingContent() {
       .getOne(serviceId)
       .then(setService)
       .catch(() => {
-        // Fallback service lookup from centralized mock data
-        const fallbackFromCatalog = getFallbackServiceById(serviceId);
-        const found = fallbackFromCatalog || FALLBACK_SERVICES[serviceId] || {
+        setService(getFallbackServiceById(serviceId) || {
           id: serviceId,
           category: 'Konsultasi & Asesmen Terapan',
           title: 'Sesi Konsultasi & Asesmen Rekrutmen Industri',
           price: 250000,
           description: 'Sesi evaluasi privat bersama psikolog industri dan praktisi SDM manufaktur tersertifikasi.',
-        };
-        setService(found);
+        });
       })
       .finally(() => setLoading(false));
   }, [serviceId]);

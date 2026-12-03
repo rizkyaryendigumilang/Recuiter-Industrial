@@ -187,84 +187,68 @@ export default function SettingsPage() {
 
   // Load initial settings on mount
   useEffect(() => {
+    const ls = (k: string, fb = '') => (typeof window !== 'undefined' ? localStorage.getItem(k) || fb : '');
+
     if (user) {
       setName(user.name || (user.email ? user.email.split('@')[0] : ''));
       setEmail(user.email || '');
       setUsername(user.username || (user.email ? user.email.split('@')[0] : 'user_recruiter'));
-      setPhone(user.phone || (typeof window !== 'undefined' ? localStorage.getItem('user_phone') || '' : ''));
+      setPhone(user.phone || ls('user_phone'));
 
       // Candidate state
-      setCareerHeadline(user.career_headline || (typeof window !== 'undefined' ? localStorage.getItem('cand_headline') || 'Operator Manufaktur / Staff QC' : ''));
-      setDomicile(user.domicile || (typeof window !== 'undefined' ? localStorage.getItem('cand_domicile') || 'Cikarang, Jawa Barat' : ''));
-      setExpectedSalary(user.expected_salary || (typeof window !== 'undefined' ? localStorage.getItem('cand_salary') || '6.500.000' : ''));
-      setPortfolioUrl(user.portfolio_url || (typeof window !== 'undefined' ? localStorage.getItem('cand_portfolio') || 'https://linkedin.com/in/candidate' : ''));
+      setCareerHeadline(user.career_headline || ls('cand_headline', 'Operator Manufaktur / Staff QC'));
+      setDomicile(user.domicile || ls('cand_domicile', 'Cikarang, Jawa Barat'));
+      setExpectedSalary(user.expected_salary || ls('cand_salary', '6.500.000'));
+      setPortfolioUrl(user.portfolio_url || ls('cand_portfolio', 'https://linkedin.com/in/candidate'));
 
       // Employer state
-      setCompanyName(user.company_name || (typeof window !== 'undefined' ? localStorage.getItem('company_name') || 'PT Industri Maju Indonesia' : ''));
-      setIndustry(user.industry || (typeof window !== 'undefined' ? localStorage.getItem('company_industry') || 'Manufaktur Otomotif' : ''));
-      setCompanySize(user.company_size || (typeof window !== 'undefined' ? localStorage.getItem('company_size') || '250 - 500 Karyawan' : ''));
-      setWebsite(user.website || (typeof window !== 'undefined' ? localStorage.getItem('company_website') || 'https://industrimaju.co.id' : ''));
-      setAddress(user.address || (typeof window !== 'undefined' ? localStorage.getItem('company_address') || 'Kawasan Industri GIIC Cikarang, Jawa Barat' : ''));
+      setCompanyName(user.company_name || ls('company_name', 'PT Industri Maju Indonesia'));
+      setIndustry(user.industry || ls('company_industry', 'Manufaktur Otomotif'));
+      setCompanySize(user.company_size || ls('company_size', '250 - 500 Karyawan'));
+      setWebsite(user.website || ls('company_website', 'https://industrimaju.co.id'));
+      setAddress(user.address || ls('company_address', 'Kawasan Industri GIIC Cikarang, Jawa Barat'));
     }
 
     if (typeof window !== 'undefined') {
-      const standalone =
+      setIsStandalone(
         window.matchMedia('(display-mode: standalone)').matches ||
-        (window.navigator as unknown as { standalone?: boolean }).standalone === true;
-      setIsStandalone(standalone);
+        (window.navigator as unknown as { standalone?: boolean }).standalone === true
+      );
 
-      // Load saved preferences
-      const savedTz = localStorage.getItem('pref_timezone');
-      if (savedTz) setTimezone(savedTz);
+      const stringPrefs: [string, (v: any) => void][] = [
+        ['pref_timezone', setTimezone],
+        ['pref_date_format', setDateFormat],
+        ['pref_default_landing', setDefaultLanding],
+        ['pref_theme', setThemeMode],
+        ['pref_accent', setAccentColor],
+        ['pref_density', setDensity],
+        ['pref_font_size', setFontSize],
+        ['dev_api_key', setApiKey],
+      ];
+      stringPrefs.forEach(([key, setter]) => {
+        const val = localStorage.getItem(key);
+        if (val) setter(val);
+      });
 
-      const savedDf = localStorage.getItem('pref_date_format');
-      if (savedDf) setDateFormat(savedDf);
-
-      const savedLanding = localStorage.getItem('pref_default_landing');
-      if (savedLanding) setDefaultLanding(savedLanding);
-
-      const savedTheme = localStorage.getItem('pref_theme') as 'light' | 'dark' | 'system';
-      if (savedTheme) setThemeMode(savedTheme);
-
-      const savedAccent = localStorage.getItem('pref_accent');
-      if (savedAccent) setAccentColor(savedAccent);
-
-      const savedDensity = localStorage.getItem('pref_density');
-      if (savedDensity) setDensity(savedDensity);
-
-      const savedFontSize = localStorage.getItem('pref_font_size');
-      if (savedFontSize) setFontSize(savedFontSize);
-
-      const savedEmailAlerts = localStorage.getItem('notif_email');
-      if (savedEmailAlerts !== null) setEmailAlerts(savedEmailAlerts === 'true');
-
-      const savedPushAlerts = localStorage.getItem('notif_push');
-      if (savedPushAlerts !== null) setPushAlerts(savedPushAlerts === 'true');
-
-      const savedJobWA = localStorage.getItem('cand_job_alerts');
-      if (savedJobWA !== null) setJobAlertsWA(savedJobWA === 'true');
-
-      const saved2FA = localStorage.getItem('sec_2fa');
-      if (saved2FA !== null) setTwoFactorEnabled(saved2FA === 'true');
-
-      const savedAutoKraepelin = localStorage.getItem('auto_kraepelin');
-      if (savedAutoKraepelin !== null) setAutoGradingKraepelin(savedAutoKraepelin === 'true');
-
-      const savedAutoInterview = localStorage.getItem('auto_interview');
-      if (savedAutoInterview !== null) setAutoInterviewInvite(savedAutoInterview === 'true');
+      const boolPrefs: [string, (v: boolean) => void][] = [
+        ['notif_email', setEmailAlerts],
+        ['notif_push', setPushAlerts],
+        ['cand_job_alerts', setJobAlertsWA],
+        ['sec_2fa', setTwoFactorEnabled],
+        ['auto_kraepelin', setAutoGradingKraepelin],
+        ['auto_interview', setAutoInterviewInvite],
+      ];
+      boolPrefs.forEach(([key, setter]) => {
+        const val = localStorage.getItem(key);
+        if (val !== null) setter(val === 'true');
+      });
 
       const savedKraepelin = localStorage.getItem('sys_min_kraepelin');
       if (savedKraepelin) setMinKraepelin(Number(savedKraepelin));
-
       const savedMatch = localStorage.getItem('sys_min_match');
       if (savedMatch) setMinMatchScore(Number(savedMatch));
 
-      const savedApiKey = localStorage.getItem('dev_api_key');
-      if (savedApiKey) setApiKey(savedApiKey);
-
-      // Load auto-sync backup preference & timestamp
-      const autoSyncPref = isAutoSyncBackupEnabled();
-      setAutoSyncBackup(autoSyncPref);
+      setAutoSyncBackup(isAutoSyncBackupEnabled());
       setLastSyncTimestamp(getLastSyncFormatted());
     }
   }, [user]);
@@ -627,19 +611,22 @@ export default function SettingsPage() {
     setAutoInterviewInvite(DEFAULT_PREFERENCES.autoInterviewInvite);
 
     if (typeof window !== 'undefined') {
-      localStorage.setItem('app_language', DEFAULT_PREFERENCES.language);
-      localStorage.setItem('pref_timezone', DEFAULT_PREFERENCES.timezone);
-      localStorage.setItem('pref_date_format', DEFAULT_PREFERENCES.dateFormat);
-      localStorage.setItem('pref_default_landing', DEFAULT_PREFERENCES.defaultLanding);
-      localStorage.setItem('pref_theme', DEFAULT_PREFERENCES.theme);
-      localStorage.setItem('pref_accent', DEFAULT_PREFERENCES.accentColor);
-      localStorage.setItem('pref_density', DEFAULT_PREFERENCES.density);
-      localStorage.setItem('pref_font_size', DEFAULT_PREFERENCES.fontSize);
-      localStorage.setItem('notif_email', String(DEFAULT_PREFERENCES.emailAlerts));
-      localStorage.setItem('notif_push', String(DEFAULT_PREFERENCES.pushAlerts));
-      localStorage.setItem('cand_job_alerts', String(DEFAULT_PREFERENCES.jobAlertsWA));
-      localStorage.setItem('auto_kraepelin', String(DEFAULT_PREFERENCES.autoGradingKraepelin));
-      localStorage.setItem('auto_interview', String(DEFAULT_PREFERENCES.autoInterviewInvite));
+      const defaultsMap: Record<string, string | boolean> = {
+        app_language: DEFAULT_PREFERENCES.language,
+        pref_timezone: DEFAULT_PREFERENCES.timezone,
+        pref_date_format: DEFAULT_PREFERENCES.dateFormat,
+        pref_default_landing: DEFAULT_PREFERENCES.defaultLanding,
+        pref_theme: DEFAULT_PREFERENCES.theme,
+        pref_accent: DEFAULT_PREFERENCES.accentColor,
+        pref_density: DEFAULT_PREFERENCES.density,
+        pref_font_size: DEFAULT_PREFERENCES.fontSize,
+        notif_email: DEFAULT_PREFERENCES.emailAlerts,
+        notif_push: DEFAULT_PREFERENCES.pushAlerts,
+        cand_job_alerts: DEFAULT_PREFERENCES.jobAlertsWA,
+        auto_kraepelin: DEFAULT_PREFERENCES.autoGradingKraepelin,
+        auto_interview: DEFAULT_PREFERENCES.autoInterviewInvite,
+      };
+      Object.entries(defaultsMap).forEach(([k, v]) => localStorage.setItem(k, String(v)));
     }
 
     setConfirmResetOpen(false);

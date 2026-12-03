@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useLanguage } from '@/lib/language-context';
 import { pb } from '@/lib/pocketbase';
+import { FALLBACK_SERVICES_CATALOG } from '@/lib/mock-data';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -26,64 +27,16 @@ export default function ServicesPage() {
   const [services, setServices] = useState<RecordModel[]>([]);
   const [selectedCategory, setSelectedCategory] = useState('all');
 
-  const fallbackServices: RecordModel[] = [
-    {
-      id: 'srv-01',
-      title: 'Konseling Karir Individu & Pengelolaan Stres Kerja',
-      category: 'counseling',
-      price: 150000,
-      description: 'Sesi privat 60 menit bersama Psikolog Klinis/Industri berlisensi SIPP untuk mengatasi burnout, kecemasan interview, dan navigasi karir.',
-      duration: '60 Menit',
-      is_active: true,
-      features: ['Konsultasi 1-on-1 via Google Meet', 'Asesmen Inventori Burnout', 'Ringkasan Catatan Psikolog'],
-      collectionId: 'services_catalog',
-      collectionName: 'services_catalog',
-      created: '2026-10-14T00:00:00.000Z',
-      updated: '2026-10-14T00:00:00.000Z',
-    },
-    {
-      id: 'srv-02',
-      title: 'Paket Asesmen Psikometri Massal Karyawan Pabrik',
-      category: 'assessment',
-      price: 350000,
-      description: 'Asesmen lengkap Kraepelin/Pauli, DISC, dan tes ketelitian kerja untuk kandidat operator dan staf lini produksi pabrik.',
-      duration: 'Online / On-site',
-      is_active: true,
-      features: ['Engine Tes Kraepelin Digital', 'Laporan Psikogram 1 Lembar PDF', 'Radar Chart Rekomendasi HR'],
-      collectionId: 'services_catalog',
-      collectionName: 'services_catalog',
-      created: '2026-10-14T00:00:00.000Z',
-      updated: '2026-10-14T00:00:00.000Z',
-    },
-    {
-      id: 'srv-03',
-      title: 'Simulasi Wawancara Kerja & Bedah CV Industri',
-      category: 'coaching',
-      price: 125000,
-      description: 'Review resume berstandar ATS industri manufaktur dan simulasi wawancara user dengan mantan HRD pabrik multinasional.',
-      duration: '45 Menit',
-      is_active: true,
-      features: ['Koreksi Format Resume ATS', 'Mock Interview STAR Method', 'Feedback Langsung'],
-      collectionId: 'services_catalog',
-      collectionName: 'services_catalog',
-      created: '2026-10-14T00:00:00.000Z',
-      updated: '2026-10-14T00:00:00.000Z',
-    },
-    {
-      id: 'srv-04',
-      title: 'Konsultasi Ergonomi & Beban Kerja Mental Shift',
-      category: 'industrial',
-      price: 750000,
-      description: 'Audit beban kerja psikososial untuk manajemen pabrik yang ingin menekan angka absensi dan turnover operator shift malam.',
-      duration: 'Sesi B2B Khusus',
-      is_active: true,
-      features: ['Analisis NASA-TLX', 'Rekomendasi Ergonomi Kognitif', 'Sertifikat Audit'],
-      collectionId: 'services_catalog',
-      collectionName: 'services_catalog',
-      created: '2026-10-14T00:00:00.000Z',
-      updated: '2026-10-14T00:00:00.000Z',
-    }
-  ];
+  const categoryFilterMap: Record<string, string> = {
+    'srv-01': 'counseling',
+    'srv-02': 'assessment',
+    'srv-03': 'coaching',
+    'srv-04': 'industrial',
+  };
+  const fallbackServices = Object.keys(categoryFilterMap).map((id) => ({
+    ...FALLBACK_SERVICES_CATALOG[id],
+    category: categoryFilterMap[id],
+  })) as RecordModel[];
 
   useEffect(() => {
     async function loadServices() {

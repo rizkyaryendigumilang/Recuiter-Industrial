@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { cachedPbGetFullList } from '@/lib/pocketbase';
+import { FALLBACK_SERVICES_CATALOG } from '@/lib/mock-data';
 import { Button } from '@/components/ui/button';
 import { useEffect, useState } from 'react';
 import { StageshowHeroConsole } from './stageshow-hero-console';
@@ -28,14 +29,9 @@ import {
   Cpu,
 } from 'lucide-react';
 
-export const FALLBACK_SERVICES = [
-  { id: 'fb-1', category: 'Pilar C: Asesmen Psikometri', title: 'Asesmen Massal Kraepelin & Ketahanan Kerja Operator', description: 'Uji psikotes Kraepelin/Pauli massal untuk seleksi operator pabrik dan teknisi perakitan presisi.', price: 150000 },
-  { id: 'fb-2', category: 'Pilar C: Evaluasi Ergonomi', title: 'Pemeriksaan Kesiapan Kerja & Regulasi Shift Malam', description: 'Evaluasi kesiapan fisik dan daya tahan kerja shift malam untuk mencegah kelelahan dan risiko kecelakaan kerja.', price: 275000 },
-  { id: 'fb-3', category: 'Pilar B: Sertifikasi K3 & Mutu', title: 'Verifikasi Sertifikat Ahli K3 Umum & SIO Kemnaker', description: 'Pemeriksaan kelengkapan berkas lisensi K3, SIO Forklift, dan standar SMK3 PP No. 50/2012 sebelum penempatan kerja.', price: 250000 },
-  { id: 'fb-4', category: 'Pilar B: Pemetaan Kompetensi', title: 'Uji Ketelitian 7 QC Tools & Alat Ukur Presisi', description: 'Simulasi pengukuran jangka sorong (caliper), micrometer, dan pemahaman diagram kendali mutu ISO 9001:2015.', price: 200000 },
-  { id: 'fb-5', category: 'Pilar A: Layanan B2B Plant', title: 'Layanan Rekrutmen Tenaga Teknis Pabrik (HR Retainer)', description: 'Penyediaan operator dan teknisi siap kerja: seleksi berkas otomatis, tes Kraepelin, dan orientasi kerja.', price: 2500000 },
-  { id: 'fb-6', category: 'Pilar A: Layanan B2B Plant', title: 'Audit Keselamatan Kerja & Evaluasi Lini Produksi', description: 'Pemantauan kepatuhan SOP 5S, tingkat kelelahan operator, dan rekomendasi rotasi meja kerja pabrik.', price: 3200000 },
-];
+export const FALLBACK_SERVICES = Object.values(FALLBACK_SERVICES_CATALOG).filter((s) =>
+  s.id.startsWith('fb-')
+);
 
 export const FALLBACK_JOBS = [
   {

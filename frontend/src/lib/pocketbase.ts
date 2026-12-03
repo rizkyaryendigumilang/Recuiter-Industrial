@@ -1,5 +1,9 @@
 import PocketBase, { type RecordModel } from 'pocketbase';
 
+export function getServerPbUrl(): string {
+  return process.env.PB_INTERNAL_URL || process.env.NEXT_PUBLIC_PB_URL || 'http://127.0.0.1:8090';
+}
+
 function getPocketBaseUrl(): string {
   if (process.env.NEXT_PUBLIC_PB_URL) {
     return process.env.NEXT_PUBLIC_PB_URL;
@@ -7,7 +11,7 @@ function getPocketBaseUrl(): string {
   if (typeof window !== 'undefined') {
     return '/recruiter-pb';
   }
-  return process.env.PB_INTERNAL_URL || 'http://127.0.0.1:8090';
+  return getServerPbUrl();
 }
 
 export const pb = new PocketBase(getPocketBaseUrl());
