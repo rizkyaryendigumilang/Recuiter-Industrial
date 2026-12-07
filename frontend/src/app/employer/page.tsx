@@ -85,6 +85,9 @@ export default function EmployerDashboard() {
   const [jobTitle, setJobTitle] = useState('');
   const [jobDesc, setJobDesc] = useState('');
   const [keywords, setKeywords] = useState('');
+  const [jobLocation, setJobLocation] = useState('Cikarang / Karawang');
+  const [jobSalary, setJobSalary] = useState('');
+  const [jobType, setJobType] = useState('Kontrak (Full-time)');
   const [isCreatingJob, setIsCreatingJob] = useState(false);
 
   // Psikogram Modal State
@@ -242,6 +245,9 @@ export default function EmployerDashboard() {
         title: jobTitle,
         description: jobDesc,
         requirements_keywords: kwArray,
+        location: jobLocation.trim() || 'Kawasan Industri',
+        salary_range: jobSalary.trim() || 'Sesuai UMK Industri',
+        job_type: jobType,
         status: 'open',
         is_featured: false,
       };
@@ -254,6 +260,7 @@ export default function EmployerDashboard() {
       setJobTitle('');
       setJobDesc('');
       setKeywords('');
+      setJobSalary('');
       alert('Lowongan berhasil dipublikasikan!');
     } catch (err) {
       console.error(err);
@@ -1144,6 +1151,41 @@ export default function EmployerDashboard() {
                     className="w-full rounded-xl border border-[#E8E8EC] p-3 text-xs focus:ring-1 focus:ring-amber-500 bg-white outline-none"
                     required
                   />
+                </div>
+                <div className="grid sm:grid-cols-3 gap-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="jloc" className="text-xs font-semibold text-[#1D1D1F]">Lokasi Pabrik</Label>
+                    <Input
+                      id="jloc"
+                      value={jobLocation}
+                      onChange={(e) => setJobLocation(e.target.value)}
+                      placeholder="Contoh: Kawasan KIIC Karawang"
+                      className="rounded-xl border-[#E8E8EC] text-xs h-9 bg-white"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="jtype" className="text-xs font-semibold text-[#1D1D1F]">Tipe Kontrak</Label>
+                    <select
+                      id="jtype"
+                      value={jobType}
+                      onChange={(e) => setJobType(e.target.value)}
+                      className="w-full rounded-xl border border-[#E8E8EC] px-3 text-xs h-9 bg-white"
+                    >
+                      <option value="Kontrak (Full-time)">Kontrak (Full-time)</option>
+                      <option value="Tetap">Karyawan Tetap</option>
+                      <option value="Kontrak 1 Tahun">Kontrak 1 Tahun</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="jsalary" className="text-xs font-semibold text-[#1D1D1F]">Kisaran Gaji</Label>
+                    <Input
+                      id="jsalary"
+                      value={jobSalary}
+                      onChange={(e) => setJobSalary(e.target.value)}
+                      placeholder="Contoh: Rp 5.600.000 - Rp 7.000.000"
+                      className="rounded-xl border-[#E8E8EC] text-xs h-9 bg-white"
+                    />
+                  </div>
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="jkw" className="text-xs font-semibold text-[#1D1D1F]">

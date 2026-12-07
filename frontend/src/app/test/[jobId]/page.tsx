@@ -2,6 +2,7 @@
 
 import { Suspense, useState, useEffect } from 'react';
 import { pb } from '@/lib/pocketbase';
+import { apiUrl } from '@/lib/utils';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -344,7 +345,7 @@ export function PsychTestContent() {
             selected_option: opt,
           }));
 
-          await fetch('/api/submit-test', {
+          const submitRes = await fetch(apiUrl('/api/submit-test'), {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -360,6 +361,9 @@ export function PsychTestContent() {
               candidate_email: pb.authStore.record?.email,
             }),
           });
+          if (submitRes.ok) {
+            setSyncStatus('Tersinkronisasi otomatis ke Database Pelamar & ATS Rekruter');
+          }
         } catch {
           // If fetch fails despite navigator.onLine, queue it
           enqueueOfflineAssessment({
@@ -432,14 +436,32 @@ export function PsychTestContent() {
       localStorage.setItem('candidate_latest_kraepelin', JSON.stringify(kraepelinPayload));
     } catch {}
 
-    // Update application in PocketBase if possible
+    // Sync status via server-side /api/submit-test if candidate has an application
     try {
       if (pb.authStore.record?.id) {
-        const myApp = await pb.collection('job_applications').getFirstListItem(`job_id = "${jobId}"`);
+        const myApp = await pb.collection('job_applications').getFirstListItem(
+          `job_id = "${jobId}" && candidate_id.user_id = "${pb.authStore.record.id}"`
+        );
         if (myApp) {
-          // If score exists, keep it or reinforce passing status
-          await pb.collection('job_applications').update(myApp.id, {
-            status: (myApp.test_score ?? 80) >= 70 ? 'interview' : 'testing',
+          await fetch(apiUrl('/api/submit-test'), {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: pb.authStore.token ? `Bearer ${pb.authStore.token}` : '',
+            },
+            body: JSON.stringify({
+              application_id: myApp.id,
+              job_id: jobId,
+              psychometric_details: {
+                test_type: 'kraepelin_pauli',
+                total_score: Math.round((result.tianker + result.stabilityScore) / 2),
+                panker: result.panker,
+                tianker: result.tianker,
+                hanker: result.hankerTrend,
+                janker: result.stabilityScore,
+                column_speeds: result.columnScores,
+              },
+            }),
           });
         }
       }

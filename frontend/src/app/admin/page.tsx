@@ -55,9 +55,13 @@ interface ServiceForm {
 }
 
 interface JobForm {
+  employer_id: string;
   title: string;
   description: string;
   requirements_keywords: string;
+  location: string;
+  salary_range: string;
+  job_type: string;
   is_featured: boolean;
   status: string;
 }
@@ -93,9 +97,13 @@ const emptyService: ServiceForm = {
 };
 
 const emptyJob: JobForm = {
+  employer_id: '',
   title: '',
   description: '',
   requirements_keywords: '',
+  location: 'Kawasan Industri Cikarang / Karawang',
+  salary_range: '',
+  job_type: 'Kontrak (Full-time)',
   is_featured: false,
   status: 'open',
 };
@@ -463,8 +471,130 @@ export default function AdminDashboard() {
     }
   }
 
-  // Filter jadwal kalender
-  const filteredSchedules = DUMMY_SCHEDULES.filter((s) => {
+  // --- JOB & QUESTION CRUD HANDLERS ---
+  async function handleSaveJob(e: React.FormEvent) {
+    e.preventDefault();
+    if (!jobForm.title.trim()) return;
+    setSaving(true);
+    try {
+      const payload = {
+        employer_id: jobForm.employer_id || employers[0]?.id,
+        title: jobForm.title,
+        description: jobForm.description,
+        requirements_keywords: jobForm.requirements_keywords.split(',').map((s) => s.trim()).filter(Boolean),
+        location: jobForm.location,
+        salary_range: jobForm.salary_range,
+        job_type: jobForm.job_type,
+        is_featured: jobForm.is_featured,
+        status: jobForm.status || 'open',
+      };
+      if (editingJobId) {
+        const updated = await pb.collection('job_postings').update(editingJobId, payload);
+        setJobs((prev) => prev.map((j) => (j.id === editingJobId ? updated : j)));
+      } else {
+        const created = await pb.collection('job_postings').create(payload);
+        setJobs((prev) => [created, ...prev]);
+      }
+      invalidatePbCache('job_postings');
+      setJobForm(emptyJob);
+      setEditingJobId(null);
+      setShowJobForm(false);
+    } catch (err) {
+      console.error('Save job failed:', err);
+      alert('Gagal menyimpan lowongan. Pastikan employer mitra tersedia di database.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDeleteJob(id: string) {
+    if (!confirm('Hapus lowongan ini?')) return;
+    try {
+      await pb.collection('job_postings').delete(id);
+      invalidatePbCache('job_postings');
+      setJobs((prev) => prev.filter((j) => j.id !== id));
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  async function handleSaveQuestion(e: React.FormEvent) {
+    e.preventDefault();
+    if (!questionForm.question_text.trim()) return;
+    setSaving(true);
+    try {
+      const payload = {
+        test_type: questionForm.test_type,
+        question_text: questionForm.question_text,
+        options: { A: questionForm.optA, B: questionForm.optB, C: questionForm.optC, D: questionForm.optD },
+        scoring_weight: {
+          A: Number(questionForm.weightA),
+          B: Number(questionForm.weightB),
+          C: Number(questionForm.weightC),
+          D: Number(questionForm.weightD),
+        },
+      };
+      if (editingQuestionId) {
+        const updated = await pb.collection('test_questions').update(editingQuestionId, payload);
+        setQuestions((prev) => prev.map((q) => (q.id === editingQuestionId ? updated : q)));
+      } else {
+        const created = await pb.collection('test_questions').create(payload);
+        setQuestions((prev) => [created, ...prev]);
+      }
+      invalidatePbCache('test_questions');
+      setQuestionForm(emptyQuestion);
+      setEditingQuestionId(null);
+      setShowQuestionForm(false);
+    } catch (err) {
+      console.error('Save question failed:', err);
+      alert('Gagal menyimpan soal psikotes.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDeleteQuestion(id: string) {
+    if (!confirm('Hapus soal ini dari bank soal?')) return;
+    try {
+      await pb.collection('test_questions').delete(id);
+      invalidatePbCache('test_questions');
+      setQuestions((prev) => prev.filter((q) => q.id !== id));
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  // Filter jadwal kalender (prioritaskan data riil dari PocketBase, fallback ke dummy jika kosong)
+  const realSchedules: ScheduleItem[] = [
+    ...bookings.map((b) => ({
+      id: `bk-${b.id}`,
+      type: 'consultation' as const,
+      title: `Konseling: ${b.expand?.service_id?.title || 'Layanan Psikologi'}`,
+      personName: b.expand?.user_id?.name || b.expand?.user_id?.email?.split('@')[0] || 'Klien',
+      personEmail: b.expand?.user_id?.email || '-',
+      date: new Date(b.scheduled_time || b.created).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }),
+      time: new Date(b.scheduled_time || b.created).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB',
+      platform: 'WhatsApp / Google Meet',
+      status: b.payment_status === 'paid' ? 'Lunas Terverifikasi' : 'Menunggu Pembayaran',
+      scoreInfo: b.topic ? `Topik: ${b.topic}` : `Kode Unik: ${b.unique_code ?? '-'}`,
+    })),
+    ...applications
+      .filter((a) => a.status === 'interview')
+      .map((a) => ({
+        id: `int-${a.id}`,
+        type: 'interview' as const,
+        title: `Wawancara: ${a.expand?.job_id?.title || 'Posisi Pabrik'}`,
+        personName: a.candidate_name || a.expand?.candidate_id?.expand?.user_id?.email?.split('@')[0] || 'Kandidat',
+        personEmail: a.candidate_email || a.expand?.candidate_id?.expand?.user_id?.email || '-',
+        date: new Date(a.updated || a.created).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }),
+        time: '10:00 WIB',
+        platform: 'Virtual Room / On-site',
+        status: 'Interview Terjadwal',
+        scoreInfo: `OCR Match: ${a.match_score ?? '-'}% | Skor Tes: ${a.test_score ?? '-'}/100`,
+      })),
+  ];
+  const activeSchedules = realSchedules.length > 0 ? realSchedules : DUMMY_SCHEDULES;
+  const filteredSchedules = activeSchedules.filter((s) => {
     if (scheduleFilter === 'all') return true;
     return s.type === scheduleFilter;
   });
@@ -842,7 +972,7 @@ export default function AdminDashboard() {
                     : 'bg-white text-[#6B6B6B] border border-[#E8E8EC] hover:bg-[#F5F5F7]'
                 }`}
               >
-                Semua Jadwal ({DUMMY_SCHEDULES.length})
+                Semua Jadwal ({activeSchedules.length})
               </button>
               <button
                 onClick={() => setScheduleFilter('interview')}
@@ -996,12 +1126,84 @@ export default function AdminDashboard() {
                 </h2>
                 <Button
                   size="sm"
-                  onClick={() => router.push('/employer')}
+                  onClick={() => {
+                    setEditingJobId(null);
+                    setJobForm({ ...emptyJob, employer_id: employers[0]?.id || '' });
+                    setShowJobForm((prev) => !prev);
+                  }}
                   className="rounded-full text-xs h-8 bg-[#1D1D1F] text-white"
                 >
-                  + Tambah via Employer
+                  <Plus className="w-3.5 h-3.5 mr-1" />
+                  {showJobForm ? 'Tutup Form' : 'Tambah Lowongan'}
                 </Button>
               </div>
+
+              {showJobForm && (
+                <form onSubmit={handleSaveJob} className="mb-6 p-4 rounded-xl border border-[#E8E8EC] bg-[#FAFAFA] space-y-3">
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    <Input
+                      value={jobForm.title}
+                      onChange={(e) => setJobForm({ ...jobForm, title: e.target.value })}
+                      placeholder="Judul posisi lowongan"
+                      className="text-xs h-9 bg-white"
+                      required
+                    />
+                    <select
+                      value={jobForm.employer_id || employers[0]?.id || ''}
+                      onChange={(e) => setJobForm({ ...jobForm, employer_id: e.target.value })}
+                      className="rounded-md border border-[#E8E8EC] px-3 text-xs h-9 bg-white"
+                    >
+                      {employers.length === 0 ? (
+                        <option value="">Belum ada Employer terdaftar</option>
+                      ) : (
+                        employers.map((emp) => (
+                          <option key={emp.id} value={emp.id}>{emp.company_name || emp.id}</option>
+                        ))
+                      )}
+                    </select>
+                    <Input
+                      value={jobForm.location}
+                      onChange={(e) => setJobForm({ ...jobForm, location: e.target.value })}
+                      placeholder="Lokasi kawasan pabrik"
+                      className="text-xs h-9 bg-white"
+                    />
+                    <Input
+                      value={jobForm.salary_range}
+                      onChange={(e) => setJobForm({ ...jobForm, salary_range: e.target.value })}
+                      placeholder="Kisaran gaji (misal: Rp 6jt - 8jt)"
+                      className="text-xs h-9 bg-white"
+                    />
+                  </div>
+                  <Input
+                    value={jobForm.requirements_keywords}
+                    onChange={(e) => setJobForm({ ...jobForm, requirements_keywords: e.target.value })}
+                    placeholder="Kata kunci keahlian (pisah koma): PLC, CNC, Ahli K3"
+                    className="text-xs h-9 bg-white"
+                  />
+                  <textarea
+                    value={jobForm.description}
+                    onChange={(e) => setJobForm({ ...jobForm, description: e.target.value })}
+                    rows={2}
+                    placeholder="Deskripsi tugas & syarat..."
+                    className="w-full rounded-md border border-[#E8E8EC] p-2.5 text-xs bg-white"
+                    required
+                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <select
+                      value={jobForm.status}
+                      onChange={(e) => setJobForm({ ...jobForm, status: e.target.value })}
+                      className="rounded-md border border-[#E8E8EC] px-2.5 text-xs h-8 bg-white"
+                    >
+                      <option value="open">Open</option>
+                      <option value="closed">Closed</option>
+                      <option value="draft">Draft</option>
+                    </select>
+                    <Button type="submit" size="sm" disabled={saving} className="rounded-lg text-xs h-8 bg-[#0D1117] text-white">
+                      {saving ? 'Menyimpan...' : editingJobId ? 'Simpan Perubahan' : 'Publikasikan Lowongan'}
+                    </Button>
+                  </div>
+                </form>
+              )}
 
               {jobs.length === 0 ? (
                 <div className="p-8 text-center text-xs text-[#86868B]">
@@ -1010,16 +1212,48 @@ export default function AdminDashboard() {
               ) : (
                 <div className="divide-y divide-[#E8E8EC]">
                   {jobs.map((job) => (
-                    <div key={job.id} className="py-4 flex items-center justify-between gap-4">
+                    <div key={job.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div>
                         <h4 className="font-bold text-sm text-[#0A0A0A]">{job.title}</h4>
                         <p className="text-xs text-[#6B6B6B]">
-                          {job.expand?.employer_id?.company_name || 'Mitra UMKM'} &bull; Status: {job.status}
+                          {job.expand?.employer_id?.company_name || 'Mitra Industri'} &bull; {job.location || 'Indonesia'} &bull; Status: {job.status}
                         </p>
                       </div>
-                      <Badge variant="outline" className="rounded-full text-xs">
-                        {job.status?.toUpperCase()}
-                      </Badge>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Badge variant="outline" className="rounded-full text-xs">
+                          {job.status?.toUpperCase()}
+                        </Badge>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setEditingJobId(job.id);
+                            setJobForm({
+                              employer_id: job.employer_id || '',
+                              title: job.title || '',
+                              description: job.description || '',
+                              requirements_keywords: Array.isArray(job.requirements_keywords) ? job.requirements_keywords.join(', ') : '',
+                              location: job.location || '',
+                              salary_range: job.salary_range || '',
+                              job_type: job.job_type || 'Kontrak (Full-time)',
+                              is_featured: Boolean(job.is_featured),
+                              status: job.status || 'open',
+                            });
+                            setShowJobForm(true);
+                          }}
+                          className="rounded-lg text-xs h-8 border-[#E8E8EC]"
+                        >
+                          <Edit2 className="w-3 h-3 mr-1" /> Edit
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleDeleteJob(job.id)}
+                          className="rounded-full text-xs h-8 border-[#E8E8EC] text-red-600 hover:bg-red-50"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </Button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -1032,26 +1266,124 @@ export default function AdminDashboard() {
           {/* ==================================================================== */}
           <TabsContent value="questions">
             <div className="bg-[#FFFFFF] border border-[#E8E8EC] rounded-2xl p-6 shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
-              <h2 className="text-base font-bold text-[#0A0A0A] mb-1">
-                Bank Soal Psikometri ({questions.length})
-              </h2>
-              <p className="text-xs text-[#6B6B6B] mb-6">
-                Soal kuesioner asesmen psikotes yang diujikan pada kandidat dengan scoring otomatis.
-              </p>
+              <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#E8E8EC]">
+                <div>
+                  <h2 className="text-base font-bold text-[#0A0A0A] mb-0.5">
+                    Bank Soal Psikometri ({questions.length})
+                  </h2>
+                  <p className="text-xs text-[#6B6B6B]">
+                    Soal kuesioner asesmen psikotes yang diujikan pada kandidat dengan scoring otomatis.
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setEditingQuestionId(null);
+                    setQuestionForm(emptyQuestion);
+                    setShowQuestionForm((prev) => !prev);
+                  }}
+                  className="rounded-full text-xs h-8 bg-[#1D1D1F] text-white"
+                >
+                  <Plus className="w-3.5 h-3.5 mr-1" />
+                  {showQuestionForm ? 'Tutup Form' : 'Tambah Soal'}
+                </Button>
+              </div>
+
+              {showQuestionForm && (
+                <form onSubmit={handleSaveQuestion} className="mb-6 p-4 rounded-xl border border-[#E8E8EC] bg-[#FAFAFA] space-y-3">
+                  <div className="grid sm:grid-cols-3 gap-3">
+                    <Input
+                      value={questionForm.test_type}
+                      onChange={(e) => setQuestionForm({ ...questionForm, test_type: e.target.value })}
+                      placeholder="Tipe tes (misal: kepribadian)"
+                      className="text-xs h-9 bg-white"
+                      required
+                    />
+                    <Input
+                      value={questionForm.question_text}
+                      onChange={(e) => setQuestionForm({ ...questionForm, question_text: e.target.value })}
+                      placeholder="Pertanyaan asesmen..."
+                      className="text-xs h-9 bg-white sm:col-span-2"
+                      required
+                    />
+                  </div>
+                  <div className="grid sm:grid-cols-2 gap-2.5 text-xs">
+                    {(['A', 'B', 'C', 'D'] as const).map((k) => {
+                      const optKey = `opt${k}` as keyof QuestionForm;
+                      const wKey = `weight${k}` as keyof QuestionForm;
+                      return (
+                        <div key={k} className="flex gap-2 items-center">
+                          <span className="font-mono font-bold w-4">{k}.</span>
+                          <Input
+                            value={String(questionForm[optKey])}
+                            onChange={(e) => setQuestionForm({ ...questionForm, [optKey]: e.target.value })}
+                            placeholder={`Opsi ${k}`}
+                            className="text-xs h-8 bg-white flex-1"
+                            required
+                          />
+                          <Input
+                            type="number"
+                            value={Number(questionForm[wKey])}
+                            onChange={(e) => setQuestionForm({ ...questionForm, [wKey]: Number(e.target.value) })}
+                            className="text-xs h-8 bg-white w-16"
+                            title={`Bobot ${k}`}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="flex justify-end">
+                    <Button type="submit" size="sm" disabled={saving} className="rounded-lg text-xs h-8 bg-[#0D1117] text-white">
+                      {saving ? 'Menyimpan...' : editingQuestionId ? 'Simpan Soal' : 'Tambah ke Bank Soal'}
+                    </Button>
+                  </div>
+                </form>
+              )}
 
               {questions.length === 0 ? (
                 <div className="p-8 text-center text-xs text-[#86868B]">
-                  Belum ada soal psikotes. Klik &quot;Muat Data Dummy&quot; di atas untuk mengisi contoh soal.
+                  Belum ada soal psikotes. Klik &quot;Tambah Soal&quot; atau &quot;Muat Data Dummy&quot; di atas.
                 </div>
               ) : (
                 <div className="space-y-4">
                   {questions.map((q, idx) => (
                     <div key={q.id} className="p-4 border border-[#E8E8EC] rounded-xl bg-white space-y-2">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-xs font-medium text-[#86868B]">Soal #{idx + 1}</span>
-                        <span className="uppercase text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#F5F5F7] text-[#1D1D1F]">
-                          {q.test_type}
-                        </span>
+                      <div className="flex items-center justify-between text-xs gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-medium text-[#86868B]">Soal #{idx + 1}</span>
+                          <span className="uppercase text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#F5F5F7] text-[#1D1D1F]">
+                            {q.test_type}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setEditingQuestionId(q.id);
+                              setQuestionForm({
+                                test_type: q.test_type || 'kepribadian',
+                                question_text: q.question_text || '',
+                                optA: q.options?.A || '', weightA: Number(q.scoring_weight?.A ?? 5),
+                                optB: q.options?.B || '', weightB: Number(q.scoring_weight?.B ?? 3),
+                                optC: q.options?.C || '', weightC: Number(q.scoring_weight?.C ?? 2),
+                                optD: q.options?.D || '', weightD: Number(q.scoring_weight?.D ?? 0),
+                              });
+                              setShowQuestionForm(true);
+                            }}
+                            className="rounded-lg text-xs h-7 border-[#E8E8EC]"
+                          >
+                            <Edit2 className="w-3 h-3" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleDeleteQuestion(q.id)}
+                            className="rounded-full text-xs h-7 border-[#E8E8EC] text-red-600 hover:bg-red-50"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </Button>
+                        </div>
                       </div>
                       <p className="text-xs font-semibold text-[#0A0A0A]">{q.question_text}</p>
                     </div>

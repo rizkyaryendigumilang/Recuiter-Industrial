@@ -4,6 +4,8 @@ import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useLanguage } from '@/lib/language-context';
+import { pb } from '@/lib/pocketbase';
+import { apiUrl } from '@/lib/utils';
 import {
   Mail,
   MessageCircle,
@@ -49,10 +51,12 @@ export function CandidateNotificationModal({
     setIsDispatching(true);
     setDispatchStatus(null);
     try {
-      // Kirim event status notifikasi ke endpoint internal
-      await fetch('/api/webhooks/status-notification', {
+      const res = await fetch(apiUrl('/api/webhooks/status-notification'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(pb.authStore.token ? { Authorization: `Bearer ${pb.authStore.token}` } : {}),
+        },
         body: JSON.stringify({
           event: 'candidate.status.notification',
           data: {
@@ -65,9 +69,17 @@ export function CandidateNotificationModal({
             message: waTemplate,
             timestamp: Math.floor(Date.now() / 1000),
           },
-          signature: 'client_internal_dispatch',
         }),
       });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        setDispatchStatus(
+          res.status === 401
+            ? (isEn ? 'Demo/unauthorized session. Please use the direct WhatsApp button below.' : 'Sesi demo / belum login ke PocketBase. Silakan gunakan tombol WhatsApp langsung di bawah.')
+            : (errData.error || (isEn ? 'Gateway rejected the request.' : 'Gateway menolak permintaan.'))
+        );
+        return;
+      }
       setDispatchStatus(
         isEn
           ? 'Notification queued successfully in WhatsApp Gateway!'

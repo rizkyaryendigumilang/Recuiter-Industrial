@@ -5,8 +5,25 @@ import {
   verifyWebhookSignature,
 } from '@/lib/webhook-dispatcher';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limiter';
+import { getServerPbUrl } from '@/lib/pocketbase';
 
 export { buildWebhookPayload, verifyWebhookSignature, type WebhookEventData };
+
+async function isAuthorizedUserSession(authHeader: string | null): Promise<boolean> {
+  if (!authHeader) return false;
+  try {
+    const res = await fetch(`${getServerPbUrl()}/api/collections/users/auth-refresh`, {
+      method: 'POST',
+      headers: { Authorization: authHeader },
+    });
+    if (!res.ok) return false;
+    const data = await res.json();
+    const role = data?.record?.role;
+    return role === 'admin' || role === 'employer';
+  } catch {
+    return false;
+  }
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -34,17 +51,18 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { event, data, signature } = body;
 
-    if (!data || !signature) {
+    if (!data) {
       return NextResponse.json(
-        { error: 'Payload tidak lengkap: data dan signature diperlukan.' },
+        { error: 'Payload tidak lengkap: data diperlukan.' },
         { status: 400 }
       );
     }
 
-    const isValid = verifyWebhookSignature(data, signature, secret);
-    if (!isValid) {
+    const isSessionAuth = await isAuthorizedUserSession(req.headers.get('authorization'));
+    const isHmacValid = Boolean(signature && verifyWebhookSignature(data, signature, secret));
+    if (!isSessionAuth && !isHmacValid) {
       return NextResponse.json(
-        { error: 'Verifikasi tanda tangan webhook gagal atau kedaluwarsa.' },
+        { error: 'Verifikasi tanda tangan webhook atau sesi employer/admin gagal.' },
         { status: 401 }
       );
     }

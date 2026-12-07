@@ -37,6 +37,7 @@ function ApplyJobContent() {
   const [job, setJob] = useState<RecordModel | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [phone, setPhone] = useState(user?.phone || '');
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
 
@@ -70,12 +71,19 @@ function ApplyJobContent() {
     setError('');
 
     try {
-      // Get or create candidate record
+      // Get or create candidate record and persist WhatsApp number
       let candidate: RecordModel;
+      const cleanPhone = phone.trim();
       try {
         candidate = await pb.collection('candidates').getFirstListItem(`user_id = "${user.id}"`);
+        if (cleanPhone && candidate.phone !== cleanPhone) {
+          candidate = await pb.collection('candidates').update(candidate.id, { phone: cleanPhone });
+        }
       } catch {
-        candidate = await pb.collection('candidates').create({ user_id: user.id });
+        candidate = await pb.collection('candidates').create({
+          user_id: user.id,
+          ...(cleanPhone ? { phone: cleanPhone } : {}),
+        });
       }
 
       await pb.collection('job_applications').create({
@@ -176,6 +184,8 @@ function ApplyJobContent() {
                 inputMode="tel"
                 autoComplete="tel"
                 enterKeyHint="done"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
                 placeholder="Contoh: 081234567890"
                 required
                 className="h-11 rounded-xl text-xs sm:text-sm border-slate-200 focus:border-slate-900 bg-white"

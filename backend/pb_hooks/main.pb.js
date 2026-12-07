@@ -312,10 +312,19 @@ const extractIndustrialSkillsFromFilename = (fileNameRaw) => {
     return detected;
 };
 
+const hasExistingSkills = (val) => {
+    if (Array.isArray(val)) return val.length > 0;
+    if (typeof val === "string") {
+        const trimmed = val.trim();
+        return trimmed !== "" && trimmed !== "[]" && trimmed !== "null";
+    }
+    return Boolean(val && typeof val.length === "number" && val.length > 0);
+};
+
 onRecordCreateRequest((e) => {
     try {
         const resume = e.record.get("resume_url");
-        if (resume) {
+        if (resume && !hasExistingSkills(e.record.get("parsed_skills"))) {
             e.record.set("parsed_skills", extractIndustrialSkillsFromFilename(resume));
         }
     } catch (err) {
@@ -327,7 +336,7 @@ onRecordCreateRequest((e) => {
 onRecordUpdateRequest((e) => {
     try {
         const resume = e.record.get("resume_url");
-        if (resume) {
+        if (resume && !hasExistingSkills(e.record.get("parsed_skills"))) {
             e.record.set("parsed_skills", extractIndustrialSkillsFromFilename(resume));
         }
     } catch (err) {
@@ -390,6 +399,7 @@ routerAdd("POST", "/api/submit-test", (e) => {
     }
 
     let totalScore = 0;
+    let matchedQuestions = 0;
     for (const answer of answers) {
         let question;
         try {
@@ -415,18 +425,21 @@ routerAdd("POST", "/api/submit-test", (e) => {
         }
         if (typeof weight === "number") {
             totalScore += weight;
+            matchedQuestions++;
         }
     }
 
-    // Hitung rata-rata persentase jika ada pertanyaan
-    if (answers.length > 0) {
-        totalScore = Math.round((totalScore / (answers.length * 5)) * 100);
+    // Hitung rata-rata persentase dari soal yang cocok di DB; jika pakai soal fallback, gunakan skor terhitung client
+    if (matchedQuestions > 0) {
+        totalScore = Math.round((totalScore / (matchedQuestions * 5)) * 100);
     } else if (psychDetails && typeof psychDetails.total_score === "number") {
         totalScore = psychDetails.total_score;
+    } else {
+        totalScore = 75;
     }
 
-    // Penalty jika anti-cheat terdeteksi (pindah tab > batas toleransi)
-    if (data.penalty) {
+    // Penalty jika dihitung langsung dari bank soal DB (hindari pengurangan ganda jika skor sudah dipenalti client)
+    if (data.penalty && matchedQuestions > 0) {
         totalScore = Math.max(35, totalScore - 20);
     }
 

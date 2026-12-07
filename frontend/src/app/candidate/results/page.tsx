@@ -119,30 +119,59 @@ export default function CandidateResultsPage() {
       }
     } catch {}
 
-    // 3. Try PocketBase query if candidate record exists
+    setIsRealData(hasLoadedReal);
+
+    // 3. Query PocketBase candidate_assessments & job_applications (async)
     if (pb.authStore.record?.id) {
+      const uid = pb.authStore.record.id;
+
+      pb.collection('candidate_assessments')
+        .getFullList({ filter: `user_id = "${uid}"`, sort: '-created' })
+        .then((assessments) => {
+          if (assessments.length > 0) {
+            const latest = assessments[0];
+            if (typeof latest.total_score === 'number') setRecommendationScore(latest.total_score);
+            if (latest.panker) {
+              setKraepelinScores((prev) => ({
+                panker: latest.panker || prev.panker,
+                tianker: latest.tianker || prev.tianker,
+                hankker: latest.hanker || prev.hankker,
+                stanker: latest.janker || prev.stanker,
+                curve: Array.isArray(latest.column_speeds) && latest.column_speeds.length > 0 ? latest.column_speeds : prev.curve,
+              }));
+            }
+            if (Array.isArray(latest.disc_dimensions)) {
+              const findDim = (k: string, fb: number) => latest.disc_dimensions.find((d: any) => d.key === k)?.score ?? fb;
+              setDiscScores((prev) => ({
+                D: findDim('D', prev.D),
+                I: findDim('I', prev.I),
+                S: findDim('S', prev.S),
+                C: findDim('C', prev.C),
+              }));
+            }
+            setIsRealData(true);
+          }
+        })
+        .catch(() => {});
+
       pb.collection('job_applications')
         .getFullList({
-          filter: `candidate_id.user_id = "${pb.authStore.record.id}" || candidate_id = "${pb.authStore.record.id}"`,
+          filter: `candidate_id.user_id = "${uid}" || candidate_id = "${uid}"`,
           expand: 'job_id',
           sort: '-created',
         })
         .then((records) => {
           if (records.length > 0) {
             const latestApp = records[0];
-            if (latestApp.expand?.job_id?.title) {
-              setTargetPosition(latestApp.expand.job_id.title);
-            }
+            if (latestApp.expand?.job_id?.title) setTargetPosition(latestApp.expand.job_id.title);
             if (latestApp.test_score) {
               setRecommendationScore(latestApp.test_score);
-              hasLoadedReal = true;
+              setIsRealData(true);
             }
           }
         })
         .catch(() => {});
     }
-
-    setIsRealData(hasLoadedReal);
   }, [user]);
 
   // Radar Chart Math helper (Center: 160, 135, Radius: 85 - Perfectly calibrated for mobile & desktop)

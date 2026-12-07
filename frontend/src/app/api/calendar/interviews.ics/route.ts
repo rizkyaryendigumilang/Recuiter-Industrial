@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'node:crypto';
-import { pb } from '@/lib/pocketbase';
+import PocketBase from 'pocketbase';
+import { getServerPbUrl } from '@/lib/pocketbase';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limiter';
 
 function safeCompare(a: string | null, b: string): boolean {
@@ -74,8 +75,21 @@ export async function GET(request: NextRequest) {
   }> = [];
 
   try {
+    // Autentikasi client server-side menggunakan kredensial admin env (PB_ADMIN_EMAIL & PB_ADMIN_PASSWORD)
+    // agar listRule pada consultation_bookings & job_applications mengizinkan pembacaan data riil.
+    const serverPb = new PocketBase(getServerPbUrl());
+    const pbAdminEmail = process.env.PB_ADMIN_EMAIL;
+    const pbAdminPassword = process.env.PB_ADMIN_PASSWORD;
+    if (pbAdminEmail && pbAdminPassword) {
+      await serverPb
+        .collection('_superusers')
+        .authWithPassword(pbAdminEmail, pbAdminPassword)
+        .catch(() => serverPb.collection('users').authWithPassword(pbAdminEmail, pbAdminPassword))
+        .catch(() => null);
+    }
+
     // 1. Ambil data sesi konsultasi / booking dari PocketBase
-    const bookings = await pb.collection('consultation_bookings').getFullList({
+    const bookings = await serverPb.collection('consultation_bookings').getFullList({
       filter: 'payment_status = "paid"',
       expand: 'user_id,service_id',
     });
@@ -97,7 +111,7 @@ export async function GET(request: NextRequest) {
     });
 
     // 2. Ambil data lamaran kandidat yang statusnya interview
-    const interviews = await pb.collection('job_applications').getFullList({
+    const interviews = await serverPb.collection('job_applications').getFullList({
       filter: 'status = "interview"',
       expand: 'job_id,candidate_id.user_id',
     });

@@ -5,6 +5,7 @@
  */
 
 import { pb } from '@/lib/pocketbase';
+import { apiUrl } from '@/lib/utils';
 import { useCallback, useEffect, useState } from 'react';
 
 export interface PendingTestSubmission {
@@ -69,7 +70,7 @@ export async function flushOfflineAssessments(): Promise<{ syncedCount: number; 
 
       // 1. Coba sync via API endpoint /api/submit-test
       try {
-        const response = await fetch('/api/submit-test', {
+        const response = await fetch(apiUrl('/api/submit-test'), {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

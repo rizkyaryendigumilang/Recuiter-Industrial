@@ -59,7 +59,13 @@ export default function ServicesPage() {
 
   const filteredServices = services.filter((s) => {
     if (selectedCategory === 'all') return true;
-    return s.category === selectedCategory;
+    const cat = String(s.category || '').toLowerCase();
+    const pilarMap: Record<string, string> = {
+      counseling: 'pilar c',
+      assessment: 'pilar a',
+      coaching: 'pilar b',
+    };
+    return cat === selectedCategory || cat.includes(pilarMap[selectedCategory] || selectedCategory);
   });
 
   return (

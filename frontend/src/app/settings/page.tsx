@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
+import { pb } from '@/lib/pocketbase';
 import { useLanguage } from '@/lib/language-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -64,6 +65,7 @@ import {
   FileText,
 } from 'lucide-react';
 import { laporkanKendalaKeHelpdesk } from '@/lib/helpdesk';
+import { apiUrl } from '@/lib/utils';
 import {
   generatePersonalDataCsv,
   generateLatestJsonBackup,
@@ -529,15 +531,22 @@ export default function SettingsPage() {
     setWebhookTesting(true);
     setWebhookTestStatus(null);
     try {
-      const res = await fetch('/api/webhooks/status-notification', {
+      const res = await fetch(apiUrl('/api/webhooks/status-notification'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(pb.authStore.token ? { Authorization: `Bearer ${pb.authStore.token}` } : {}),
+        },
         body: JSON.stringify({
-          eventType: 'candidate.assessment.completed',
-          candidateId: user?.id || 'demo_candidate_1',
-          assessmentScore: 88,
-          timestamp: new Date().toISOString(),
-          webhookUrl,
+          event: 'candidate.assessment.completed',
+          data: {
+            candidate_id: user?.id || 'demo_candidate_1',
+            candidate_email: user?.email || 'demo@recruiter-industrial.id',
+            assessment_score: 88,
+            new_status: 'interview',
+            webhook_url: webhookUrl,
+            timestamp: Math.floor(Date.now() / 1000),
+          },
         }),
       });
       const data = await res.json();

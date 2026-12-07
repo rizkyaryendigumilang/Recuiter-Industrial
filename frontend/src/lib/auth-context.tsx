@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { pb, getUserRole } from '@/lib/pocketbase';
+import { apiUrl } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
 import type { RecordModel } from 'pocketbase';
 
@@ -119,7 +120,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loginWithTelegram = async (telegramData: Record<string, any>) => {
     try {
-      const res = await fetch('/api/auth/telegram', {
+      const res = await fetch(apiUrl('/api/auth/telegram'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(telegramData),

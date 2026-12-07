@@ -44,39 +44,80 @@ export async function POST(req: NextRequest) {
     const pbUrl = getServerPbUrl();
     const authHeader = req.headers.get('authorization');
 
-    // Jika ada token auth PocketBase, lakukan update terotentikasi di PocketBase
-    if (authHeader && application_id) {
+    // Jika ada token auth PocketBase, teruskan ke hook POST /api/submit-test di PocketBase
+    // agar tersimpan via $app.save (termasuk candidate_assessments) meski updateRule job_applications dibatasi.
+    if (authHeader) {
       try {
-        const updateRes = await fetch(`${pbUrl}/api/collections/job_applications/records/${application_id}`, {
-          method: 'PATCH',
+        const hookRes = await fetch(`${pbUrl}/api/submit-test`, {
+          method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             Authorization: authHeader,
           },
           body: JSON.stringify({
-            test_score: calculatedScore,
-            status: determinedStatus,
+            application_id,
+            job_id,
+            penalty: Boolean(penalty),
+            answers: answers || [],
             psychometric_details: {
               ...psychometric_details,
               total_score: calculatedScore,
               server_verified: true,
               verified_at: new Date().toISOString(),
             },
+            candidate_name,
+            candidate_email,
           }),
         });
 
-        if (updateRes.ok) {
-          const updatedRecord = await updateRes.json();
+        if (hookRes.ok) {
+          const hookData = await hookRes.json();
           return NextResponse.json({
             success: true,
-            application_id: updatedRecord.id,
-            test_score: calculatedScore,
-            status: determinedStatus,
-            message: 'Hasil asesmen berhasil diverifikasi dan disimpan oleh server.',
+            application_id: application_id || '',
+            test_score: hookData.test_score ?? calculatedScore,
+            status: hookData.status ?? determinedStatus,
+            psychometric_details: hookData.psychometric_details ?? psychometric_details,
+            message: 'Hasil asesmen berhasil diverifikasi dan disimpan oleh PocketBase.',
           });
         }
       } catch (pbErr) {
-        console.warn('[SubmitTest API] PocketBase server update fallback:', pbErr);
+        console.warn('[SubmitTest API] PocketBase hook forward note:', pbErr);
+      }
+
+      if (application_id) {
+        try {
+          const updateRes = await fetch(`${pbUrl}/api/collections/job_applications/records/${application_id}`, {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: authHeader,
+            },
+            body: JSON.stringify({
+              test_score: calculatedScore,
+              status: determinedStatus,
+              psychometric_details: {
+                ...psychometric_details,
+                total_score: calculatedScore,
+                server_verified: true,
+                verified_at: new Date().toISOString(),
+              },
+            }),
+          });
+
+          if (updateRes.ok) {
+            const updatedRecord = await updateRes.json();
+            return NextResponse.json({
+              success: true,
+              application_id: updatedRecord.id,
+              test_score: calculatedScore,
+              status: determinedStatus,
+              message: 'Hasil asesmen berhasil diverifikasi dan disimpan oleh server.',
+            });
+          }
+        } catch (pbErr) {
+          console.warn('[SubmitTest API] PocketBase server update fallback:', pbErr);
+        }
       }
     }
 

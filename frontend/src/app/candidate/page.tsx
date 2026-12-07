@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { pb } from "@/lib/pocketbase";
+import { apiUrl } from "@/lib/utils";
 import { useAuth } from "@/lib/auth-context";
 import { useLanguage } from "@/lib/language-context";
 import { Button } from "@/components/ui/button";
@@ -143,7 +144,7 @@ export default function CandidatePortal() {
       try {
         const parseFormData = new FormData();
         parseFormData.append('resume', file);
-        const serverParseRes = await fetch('/api/candidate/parse-resume', {
+        const serverParseRes = await fetch(apiUrl('/api/candidate/parse-resume'), {
           method: 'POST',
           body: parseFormData,
         });
