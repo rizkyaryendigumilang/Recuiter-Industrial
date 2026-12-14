@@ -229,6 +229,9 @@
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
   }
+  html[data-font-size="sm"] { font-size: 14px; }
+  html[data-font-size="lg"] { font-size: 18px; }
+  html[data-density="compact"] main { letter-spacing: -0.01em; }
   /* Prevent iOS Safari 16px auto-zoom while preserving desktop typography */
   @media (pointer: coarse) {
     input, textarea, select {

@@ -65,7 +65,7 @@ import {
   FileText,
 } from 'lucide-react';
 import { laporkanKendalaKeHelpdesk } from '@/lib/helpdesk';
-import { apiUrl } from '@/lib/utils';
+import { apiUrl, applyAppearancePreferences, getSupportWhatsAppNumber } from '@/lib/utils';
 import {
   generatePersonalDataCsv,
   generateLatestJsonBackup,
@@ -187,6 +187,13 @@ export default function SettingsPage() {
   const [confirmRevokeKeyOpen, setConfirmRevokeKeyOpen] = useState(false);
   const [confirmDeleteAccountOpen, setConfirmDeleteAccountOpen] = useState(false);
 
+  // --- Live Billing & Session Info ---
+  const [billingCredits, setBillingCredits] = useState<number>(5);
+  const [billingRetainer, setBillingRetainer] = useState<boolean>(false);
+  const [billingInvoices, setBillingInvoices] = useState<any[]>([]);
+  const [deviceLabel, setDeviceLabel] = useState<string>('Browser Perangkat Ini');
+  const [sessionRefreshMsg, setSessionRefreshMsg] = useState<string | null>(null);
+
   // Load initial settings on mount
   useEffect(() => {
     const ls = (k: string, fb = '') => (typeof window !== 'undefined' ? localStorage.getItem(k) || fb : '');
@@ -252,6 +259,24 @@ export default function SettingsPage() {
 
       setAutoSyncBackup(isAutoSyncBackupEnabled());
       setLastSyncTimestamp(getLastSyncFormatted());
+      setDeviceLabel(navigator.userAgent ? navigator.userAgent.split(') ')[0].replace('Mozilla/5.0 (', '') : 'Browser Perangkat Ini');
+
+      // Fetch real employer credits & consultation invoices when authenticated in PocketBase
+      if (pb.authStore.isValid && pb.authStore.record?.id) {
+        const uid = pb.authStore.record.id;
+        pb.collection('employers')
+          .getFirstListItem(`user_id = "${uid}"`)
+          .then((emp) => {
+            setBillingCredits(Number(emp.credit_balance ?? 5));
+            setBillingRetainer(Boolean(emp.retainer_active));
+          })
+          .catch(() => {});
+
+        pb.collection('consultation_bookings')
+          .getFullList({ filter: `user_id = "${uid}"`, expand: 'service_id', sort: '-created' })
+          .then((rows) => setBillingInvoices(rows))
+          .catch(() => {});
+      }
     }
   }, [user]);
 
@@ -469,6 +494,7 @@ export default function SettingsPage() {
     if (newFontSize) setFontSize(newFontSize);
 
     saveLocal({ pref_theme: t, pref_accent: a, pref_density: d, pref_font_size: f });
+    applyAppearancePreferences({ theme: t, accent: a, density: d, fontSize: f });
     triggerAutosave();
   };
 
@@ -636,6 +662,12 @@ export default function SettingsPage() {
       auto_interview: DEFAULT_PREFERENCES.autoInterviewInvite,
     });
 
+    applyAppearancePreferences({
+      theme: DEFAULT_PREFERENCES.theme,
+      accent: DEFAULT_PREFERENCES.accentColor,
+      density: DEFAULT_PREFERENCES.density,
+      fontSize: DEFAULT_PREFERENCES.fontSize,
+    });
     setConfirmResetOpen(false);
     triggerAutosave();
   };
@@ -1566,15 +1598,18 @@ export default function SettingsPage() {
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
-                    {/* 2FA Toggle */}
-                    <div className="p-4 bg-[#F6F8FA] border border-[#E1E4E8] rounded-xl flex items-center justify-between">
+                    {/* 2FA Toggle (Local Lock Preference) */}
+                    <div className="p-4 bg-[#F6F8FA] border border-[#E1E4E8] rounded-xl flex items-center justify-between gap-3">
                       <div className="space-y-0.5">
                         <div className="flex items-center gap-2">
                           <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                          <p className="text-xs font-bold text-[#0D1117]">Autentikasi Dua Faktor (2FA - TOTP)</p>
+                          <p className="text-xs font-bold text-[#0D1117]">Preferensi Kunci 2FA</p>
+                          <Badge variant="outline" className="text-[9px] font-mono text-amber-800 border-amber-300 bg-amber-50">
+                            Lokal
+                          </Badge>
                         </div>
                         <p className="text-[11px] text-[#57606A]">
-                          Memerlukan kode 6-digit dari Google Authenticator saat masuk dari perangkat baru.
+                          Menandai preferensi verifikasi dua langkah pada perangkat ini (integrasi TOTP server segera hadir).
                         </p>
                       </div>
                       <input
@@ -1582,7 +1617,7 @@ export default function SettingsPage() {
                         checked={twoFactorEnabled}
                         onChange={(e) => {
                           setTwoFactorEnabled(e.target.checked);
-                          if (typeof window !== 'undefined') localStorage.setItem('sec_2fa', String(e.target.checked));
+                          saveLocal({ sec_2fa: e.target.checked });
                           triggerAutosave();
                         }}
                         className="h-4 w-4 rounded border-[#D0D7DE] text-[#0D1117] focus:ring-amber-500 cursor-pointer"
@@ -1590,14 +1625,17 @@ export default function SettingsPage() {
                     </div>
 
                     {/* Biometric / Passkey */}
-                    <div className="p-4 bg-[#F6F8FA] border border-[#E1E4E8] rounded-xl flex items-center justify-between">
+                    <div className="p-4 bg-[#F6F8FA] border border-[#E1E4E8] rounded-xl flex items-center justify-between gap-3">
                       <div className="space-y-0.5">
                         <div className="flex items-center gap-2">
                           <Lock className="w-4 h-4 text-amber-600" />
-                          <p className="text-xs font-bold text-[#0D1117]">Masuk Cepat Biometrik (Passkey / FIDO2)</p>
+                          <p className="text-xs font-bold text-[#0D1117]">Masuk Cepat Biometrik</p>
+                          <Badge variant="outline" className="text-[9px] font-mono text-amber-800 border-amber-300 bg-amber-50">
+                            Hanya Dev/Preview
+                          </Badge>
                         </div>
                         <p className="text-[11px] text-[#57606A]">
-                          Gunakan sensor sidik jari, Touch ID, atau Face ID perangkat tanpa mengetik password.
+                          Preferensi shortcut biometrik lokal (WebAuthn FIDO2 server belum aktif di produksi).
                         </p>
                       </div>
                       <input
@@ -1613,58 +1651,56 @@ export default function SettingsPage() {
 
                     {/* Active Sessions List */}
                     <div className="space-y-2 pt-2">
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <Label className="text-xs font-mono text-[#0D1117]">
-                          Sesi Perangkat yang Sedang Aktif
+                          Sesi Perangkat Aktif
                         </Label>
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => alert('Sesi pada perangkat lain berhasil dihentikan.')}
-                          className="text-[11px] font-mono text-rose-700 hover:bg-rose-50 h-7"
+                          onClick={async () => {
+                            try {
+                              if (pb.authStore.isValid) {
+                                await pb.collection('users').authRefresh();
+                                setSessionRefreshMsg('Token sesi JWT diperbarui dari PocketBase.');
+                              } else {
+                                localStorage.removeItem('demo_user');
+                                localStorage.removeItem('demo_role');
+                                setSessionRefreshMsg('Penanda sesi lokal demo telah dibersihkan.');
+                              }
+                            } catch {
+                              setSessionRefreshMsg('Gagal menyegarkan sesi server.');
+                            }
+                          }}
+                          className="text-[11px] font-mono text-rose-700 hover:bg-rose-50 h-7 cursor-pointer"
                         >
-                          Keluar dari Sesi Lain
+                          Segarkan / Bersihkan Sesi
                         </Button>
                       </div>
 
-                      <div className="space-y-2">
-                        <div className="p-3 bg-white border border-[#D0D7DE] rounded-xl flex items-center justify-between">
-                          <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-lg bg-neutral-100 flex items-center justify-center text-neutral-800">
-                              <Smartphone className="w-4 h-4" />
-                            </div>
-                            <div>
-                              <p className="text-xs font-bold text-[#0D1117]">
-                                Windows 11 • Google Chrome (Perangkat Ini)
-                              </p>
-                              <p className="text-[11px] text-[#57606A] font-mono">
-                                IP: 182.253.xx.xx • Cikarang, Jawa Barat • Aktif sekarang
-                              </p>
-                            </div>
-                          </div>
-                          <Badge className="font-mono text-[9px] bg-emerald-100 text-emerald-800 border-emerald-300">
-                            CURRENT
-                          </Badge>
-                        </div>
+                      {sessionRefreshMsg && (
+                        <p className="text-[11px] font-mono text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-1.5">
+                          {sessionRefreshMsg}
+                        </p>
+                      )}
 
-                        <div className="p-3 bg-white border border-[#D0D7DE] rounded-xl flex items-center justify-between">
-                          <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-lg bg-neutral-100 flex items-center justify-center text-neutral-800">
-                              <Smartphone className="w-4 h-4" />
-                            </div>
-                            <div>
-                              <p className="text-xs font-bold text-[#0D1117]">
-                                Android 14 • Recruiter Mobile APK
-                              </p>
-                              <p className="text-[11px] text-[#57606A] font-mono">
-                                IP: 114.124.xx.xx • Karawang • 3 jam yang lalu
-                              </p>
-                            </div>
+                      <div className="p-3 bg-white border border-[#D0D7DE] rounded-xl flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-8 h-8 rounded-lg bg-neutral-100 flex items-center justify-center text-neutral-800 shrink-0">
+                            <Smartphone className="w-4 h-4" />
                           </div>
-                          <Badge variant="outline" className="font-mono text-[9px] text-[#57606A]">
-                            STANDBY
-                          </Badge>
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-[#0D1117] truncate">
+                              {deviceLabel}
+                            </p>
+                            <p className="text-[11px] text-[#57606A] font-mono">
+                              {pb.authStore.isValid ? 'Autentikasi PocketBase JWT Aktif' : 'Sesi Browser Lokal'} • {isStandalone ? 'Standalone App' : 'Web Browser'}
+                            </p>
+                          </div>
                         </div>
+                        <Badge className="font-mono text-[9px] bg-emerald-100 text-emerald-800 border-emerald-300 shrink-0">
+                          AKTIF
+                        </Badge>
                       </div>
                     </div>
                   </CardContent>
@@ -1822,7 +1858,7 @@ export default function SettingsPage() {
                         </CardDescription>
                       </div>
                       <Badge className="font-mono text-xs bg-amber-100 text-amber-900 border border-amber-300">
-                        INDUSTRIAL PRO TIER
+                        {billingRetainer ? 'HR RETAINER AKTIF' : 'PAKET REGULER'}
                       </Badge>
                     </div>
                   </CardHeader>
@@ -1830,22 +1866,27 @@ export default function SettingsPage() {
                     {/* Quota Progress */}
                     <div className="p-4 bg-[#F6F8FA] border border-[#E1E4E8] rounded-xl space-y-3">
                       <div className="flex items-center justify-between text-xs font-mono">
-                        <span className="font-bold text-[#0D1117]">Sisa Kuota Uji Kraepelin & OCR:</span>
-                        <span className="font-bold text-amber-800">45 / 100 Sesi Tersisa (45%)</span>
+                        <span className="font-bold text-[#0D1117]">Sisa Kuota Lowongan & Asesmen:</span>
+                        <span className="font-bold text-amber-800">
+                          {billingRetainer ? 'Unlimited (Retainer Aktif)' : `${billingCredits} Kredit Tersisa`}
+                        </span>
                       </div>
                       <div className="w-full h-2 bg-neutral-200 rounded-full overflow-hidden">
-                        <div className="h-full bg-amber-600 rounded-full w-[45%]" />
+                        <div
+                          className="h-full bg-amber-600 rounded-full transition-all"
+                          style={{ width: `${billingRetainer ? 100 : Math.min(100, billingCredits * 10)}%` }}
+                        />
                       </div>
                       <div className="flex items-center justify-between pt-1">
                         <p className="text-[11px] text-[#57606A]">
-                          Perpanjangan otomatis: 01 Desember 2026.
+                          {billingRetainer ? 'Retainer bulanan aktif.' : 'Setiap posting lowongan baru memakai 1 kredit.'}
                         </p>
                         <Button
                           size="sm"
-                          onClick={() => alert('Membuka gerbang pembayaran top-up kuota Kraepelin...')}
-                          className="bg-[#0D1117] text-white hover:bg-neutral-800 text-xs font-mono h-7 px-3"
+                          onClick={() => router.push('/booking/b2b-retainer')}
+                          className="bg-[#0D1117] text-white hover:bg-neutral-800 text-xs font-mono h-7 px-3 cursor-pointer"
                         >
-                          Top-Up Kuota (+50 Sesi)
+                          Top-Up / Retainer B2B
                         </Button>
                       </div>
                     </div>
@@ -1853,34 +1894,45 @@ export default function SettingsPage() {
                     {/* Invoice History */}
                     <div className="space-y-2">
                       <Label className="text-xs font-mono text-[#0D1117]">
-                        Riwayat Faktur & Pembayaran Terakhir
+                        Riwayat Pemesanan & Pembayaran ({billingInvoices.length})
                       </Label>
                       <div className="overflow-x-auto border border-[#D0D7DE] rounded-xl">
                         <table className="w-full text-left text-xs font-mono">
                           <thead className="bg-[#F6F8FA] border-b border-[#D0D7DE] text-[#57606A]">
                             <tr>
-                              <th className="p-2.5">No. Faktur</th>
+                              <th className="p-2.5">ID Transaksi</th>
                               <th className="p-2.5">Tanggal</th>
-                              <th className="p-2.5">Deskripsi</th>
+                              <th className="p-2.5">Layanan</th>
                               <th className="p-2.5">Nominal</th>
                               <th className="p-2.5">Status</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-[#D0D7DE]">
-                            <tr>
-                              <td className="p-2.5 font-bold">INV-2026-1102</td>
-                              <td className="p-2.5 text-[#57606A]">02 Nov 2026</td>
-                              <td className="p-2.5">Langganan Industrial Pro (Bulanan)</td>
-                              <td className="p-2.5">Rp 1.450.000</td>
-                              <td className="p-2.5 text-emerald-700 font-bold">LUNAS</td>
-                            </tr>
-                            <tr>
-                              <td className="p-2.5 font-bold">INV-2026-1002</td>
-                              <td className="p-2.5 text-[#57606A]">02 Okt 2026</td>
-                              <td className="p-2.5">Paket Tambahan 50 Tes Kraepelin</td>
-                              <td className="p-2.5">Rp 750.000</td>
-                              <td className="p-2.5 text-emerald-700 font-bold">LUNAS</td>
-                            </tr>
+                            {billingInvoices.length === 0 ? (
+                              <tr>
+                                <td colSpan={5} className="p-4 text-center text-[#57606A]">
+                                  Belum ada riwayat transaksi tersimpan di server.
+                                </td>
+                              </tr>
+                            ) : (
+                              billingInvoices.map((inv) => {
+                                const svc = inv.expand?.service_id;
+                                const total = (Number(svc?.price) || 0) + (Number(inv.unique_code) || 0);
+                                return (
+                                  <tr key={inv.id}>
+                                    <td className="p-2.5 font-bold">{inv.id}</td>
+                                    <td className="p-2.5 text-[#57606A]">
+                                      {new Date(inv.created).toLocaleDateString('id-ID')}
+                                    </td>
+                                    <td className="p-2.5">{svc?.title || 'Konsultasi / Retainer'}</td>
+                                    <td className="p-2.5">Rp {total.toLocaleString('id-ID')}</td>
+                                    <td className={`p-2.5 font-bold ${inv.payment_status === 'paid' ? 'text-emerald-700' : 'text-amber-700'}`}>
+                                      {inv.payment_status === 'paid' ? 'LUNAS' : 'PENDING'}
+                                    </td>
+                                  </tr>
+                                );
+                              })
+                            )}
                           </tbody>
                         </table>
                       </div>
@@ -2515,7 +2567,7 @@ export default function SettingsPage() {
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => window.open('https://wa.me/6281299887766', '_blank')}
+                          onClick={() => window.open(`https://wa.me/${getSupportWhatsAppNumber()}`, '_blank')}
                           className="border-amber-300 text-amber-900 hover:bg-amber-100 text-xs font-mono gap-1.5"
                         >
                           <PhoneCall className="w-3.5 h-3.5 text-emerald-600" />

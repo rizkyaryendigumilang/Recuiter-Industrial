@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useLanguage } from '@/lib/language-context';
 import { useHelpdesk } from '@/components/helpdesk/helpdesk-provider';
+import { getSupportWhatsAppNumber } from '@/lib/utils';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -102,7 +103,7 @@ export default function HelpAndGuidesPage() {
               </Button>
             </Link>
             <a
-              href="https://wa.me/6281299887766?text=Halo%20Admin%20HRTech,%20saya%20butuh%20bantuan%20terkait%20asesmen"
+              href={`https://wa.me/${getSupportWhatsAppNumber()}?text=Halo%20Admin%20HRTech,%20saya%20butuh%20bantuan%20terkait%20asesmen`}
               target="_blank"
               rel="noreferrer"
             >
@@ -337,14 +338,14 @@ export default function HelpAndGuidesPage() {
           </div>
 
           <a
-            href="https://wa.me/6281299887766?text=Halo%20Admin%20HRTech,%20saya%20ingin%20berkonsultasi"
+            href={`https://wa.me/${getSupportWhatsAppNumber()}?text=Halo%20Admin%20HRTech,%20saya%20ingin%20berkonsultasi`}
             target="_blank"
             rel="noreferrer"
             className="flex-shrink-0"
           >
             <Button size="lg" className="bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs rounded-xl shadow-lg gap-2 h-11 px-5">
               <PhoneCall className="w-4 h-4" />
-              <span>Chat WhatsApp: 0812-9988-7766</span>
+              <span>Chat WhatsApp Hotline</span>
             </Button>
           </a>
         </div>

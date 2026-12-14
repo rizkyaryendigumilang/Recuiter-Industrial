@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
+import { pb } from '@/lib/pocketbase';
 import { useLanguage } from '@/lib/language-context';
 import { useHelpdesk } from '@/components/helpdesk/helpdesk-provider';
 import { Button } from '@/components/ui/button';
@@ -41,6 +42,7 @@ export default function LoginPage() {
   const { t, language } = useLanguage();
   const { openHelpdesk } = useHelpdesk();
   const isEn = language === 'en';
+  const isProduction = process.env.NODE_ENV === 'production';
 
   // 1. Form States
   const [identity, setIdentity] = useState('');
@@ -177,6 +179,14 @@ export default function LoginPage() {
   const handleBiometricAuth = async () => {
     setError('');
     setSuccessInfo('');
+    if (isProduction && !pb.authStore.isValid) {
+      setError(
+        isEn
+          ? 'Passkey login requires prior active session or standard email/OAuth sign-in in production.'
+          : 'Login biometrik memerlukan sesi perangkat terdaftar atau silakan masuk lewat Email/OAuth.'
+      );
+      return;
+    }
     setOauthLoading('biometric');
     triggerHaptic.light();
 

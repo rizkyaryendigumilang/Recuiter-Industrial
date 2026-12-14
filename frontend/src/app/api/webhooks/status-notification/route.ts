@@ -70,9 +70,34 @@ export async function POST(req: NextRequest) {
     // Process notification dispatch based on status change
     console.log(`[Webhook] Event diproses: ${event} untuk Kandidat ${data.candidate_name || data.candidate_email} -> ${data.new_status}`);
 
+    // Optional outbound dispatch to configured server-side webhook/WhatsApp gateway URL (SSRF-safe: env-only)
+    const outboundUrl = process.env.STATUS_WEBHOOK_URL;
+    let dispatchedVia = 'server_log';
+    if (outboundUrl) {
+      try {
+        const signed = buildWebhookPayload(
+          { event: event || 'candidate.status.notification', ...data, timestamp: Math.floor(Date.now() / 1000) },
+          secret
+        );
+        const controller = new AbortController();
+        const tid = setTimeout(() => controller.abort(), 4000);
+        const outRes = await fetch(outboundUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(signed),
+          signal: controller.signal,
+        });
+        clearTimeout(tid);
+        if (outRes.ok) dispatchedVia = 'webhook_gateway';
+      } catch (outErr) {
+        console.warn('[Webhook] Outbound gateway forwarding failed:', outErr);
+      }
+    }
+
     return NextResponse.json({
       success: true,
       event,
+      dispatched_via: dispatchedVia,
       processed_at: new Date().toISOString(),
     });
   } catch (err: any) {

@@ -1,9 +1,12 @@
 'use client';
 
 import { useEffect } from 'react';
+import { applyAppearancePreferences } from '@/lib/utils';
 
 export function PwaRegistrar() {
   useEffect(() => {
+    applyAppearancePreferences();
+
     if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
       // Register service worker after window load to ensure fast initial page render
       const handleLoad = () => {

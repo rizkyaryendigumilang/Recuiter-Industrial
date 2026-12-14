@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useLanguage } from "@/lib/language-context";
 import { getFallbackServiceById } from "@/lib/mock-data";
+import { getSupportWhatsAppNumber } from "@/lib/utils";
 import {
   CheckCircle2,
   Clock,
@@ -168,7 +169,7 @@ function BookingContent() {
    * Demo helper: Simulate admin approving payment
    */
   const handleSimulateAdminApproval = async () => {
-    if (!booking) return;
+    if (process.env.NODE_ENV === 'production' || !booking) return;
     try {
       if (booking.id && !booking.id.startsWith("book-")) {
         await pb.collection("consultation_bookings").update(booking.id, {
@@ -436,18 +437,20 @@ function BookingContent() {
                     </Button>
                   </div>
 
-                  {/* Demo Helper Button */}
-                  <div className="p-3 bg-neutral-100 rounded-xl border border-neutral-200 text-center">
-                    <span className="text-[11px] text-neutral-500 block mb-1.5">
-                      Ingin menguji alur verifikasi secara langsung?
-                    </span>
-                    <button
-                      onClick={handleSimulateAdminApproval}
-                      className="text-xs font-semibold text-amber-700 hover:text-amber-800 underline underline-offset-2 font-mono"
-                    >
-                      Simulasi Setujui Pembayaran (Mode Uji Admin)
-                    </button>
-                  </div>
+                  {/* Demo Helper Button (Non-Production Only) */}
+                  {process.env.NODE_ENV !== 'production' && (
+                    <div className="p-3 bg-neutral-100 rounded-xl border border-neutral-200 text-center">
+                      <span className="text-[11px] text-neutral-500 block mb-1.5">
+                        Ingin menguji alur verifikasi secara langsung?
+                      </span>
+                      <button
+                        onClick={handleSimulateAdminApproval}
+                        className="text-xs font-semibold text-amber-700 hover:text-amber-800 underline underline-offset-2 font-mono"
+                      >
+                        Simulasi Setujui Pembayaran (Mode Uji Admin)
+                      </button>
+                    </div>
+                  )}
                 </div>
               ) : (
                 /* STATUS: PAID & DIRECT WHATSAPP HANDOVER */
@@ -467,7 +470,7 @@ function BookingContent() {
                   </div>
 
                   <a
-                    href={`https://wa.me/6281234567890?text=${encodeURIComponent(
+                    href={`https://wa.me/${getSupportWhatsAppNumber()}?text=${encodeURIComponent(
                       `Halo admin HRTech, pesanan konsultasi saya dengan ID ${booking.id} untuk layanan "${service.title}" (Nominal: Rp ${totalAmount.toLocaleString(
                         'id-ID'
                       )}) telah lunas. Mohon jadwal koordinasi sesi konsultasi.`

@@ -533,7 +533,29 @@ const indexHtmlContent = `<!DOCTYPE html>
       const result = { panker, tianker, totalAttempts, completedAt: new Date().toISOString() };
       localStorage.setItem('mobile_kraepelin_result', JSON.stringify(result));
 
-      alert('Tes Selesai!\\n\\nKecepatan (Panker): ' + panker + ' angka/menit\\nKetelitian (Tianker): ' + tianker + '%\\n\\nHasil tes tersimpan aman di perangkat.');
+      // Mirror into offline-queue.ts storage schema for automatic sync when full portal opens online
+      try {
+        const queueKey = 'pending_offline_assessments';
+        const existingQueue = JSON.parse(localStorage.getItem(queueKey) || '[]');
+        existingQueue.push({
+          id: 'mobile_' + Date.now(),
+          jobId: 'mobile-practice',
+          timestamp: result.completedAt,
+          testScore: tianker,
+          psychometricDetails: {
+            test_type: 'kraepelin_mobile_shell',
+            total_score: tianker,
+            panker,
+            tianker,
+            hanker: 'Stabil',
+            janker: tianker,
+          },
+          attempts: 0,
+        });
+        localStorage.setItem(queueKey, JSON.stringify(existingQueue));
+      } catch {}
+
+      alert('Tes Selesai!\\n\\nKecepatan (Panker): ' + panker + ' angka/menit\\nKetelitian (Tianker): ' + tianker + '%\\n\\nHasil tes tersimpan di perangkat dan masuk antrean sinkronisasi.');
     }
 
     function closeModal() {

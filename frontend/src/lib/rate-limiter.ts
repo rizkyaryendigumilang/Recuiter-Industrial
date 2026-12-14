@@ -10,6 +10,7 @@ interface Bucket {
   timestamps: number[];
 }
 
+// shortcut: per-process in-memory sliding window (resets on restart / not shared across cluster workers); swap to Redis/Upstash if running multiple Node instances
 const memoryStore = new Map<string, Bucket>();
 
 // Max memory bucket entries to prevent unbounded RAM growth

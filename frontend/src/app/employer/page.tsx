@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { pb } from '@/lib/pocketbase';
+import { getSupportWhatsAppNumber } from '@/lib/utils';
 import { useAuth } from '@/lib/auth-context';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -237,6 +238,12 @@ export default function EmployerDashboard() {
 
   async function handleCreateJob(e: React.FormEvent) {
     e.preventDefault();
+    if (employer?.id && !employer.retainer_active && Number(employer.credit_balance ?? 0) <= 0) {
+      alert('Kuota kredit lowongan Anda habis (0). Silakan aktifkan HR Retainer atau top-up kredit.');
+      router.push('/booking/b2b-retainer');
+      return;
+    }
+
     setIsCreatingJob(true);
     try {
       const kwArray = keywords.split(',').map((s) => s.trim()).filter(Boolean);
@@ -253,10 +260,17 @@ export default function EmployerDashboard() {
       };
 
       if (employer?.id) {
-        await pb.collection('job_postings').create(newJob);
+        const createdJob = await pb.collection('job_postings').create(newJob);
+        setJobs((prev) => [createdJob, ...prev]);
+        if (!employer.retainer_active) {
+          const nextCredits = Math.max(0, Number(employer.credit_balance ?? 1) - 1);
+          const updatedEmp = await pb.collection('employers').update(employer.id, { credit_balance: nextCredits });
+          setEmployer(updatedEmp);
+        }
+      } else {
+        setJobs((prev) => [newJob as any, ...prev]);
       }
 
-      setJobs((prev) => [newJob as any, ...prev]);
       setJobTitle('');
       setJobDesc('');
       setKeywords('');
@@ -327,7 +341,7 @@ export default function EmployerDashboard() {
     const text = encodeURIComponent(
       `Halo ${cName},\n\nSelamat! Anda diundang ke tahap Wawancara Kerja untuk posisi *${jTitle}* di *${companyName}*.\n\n📅 Tanggal: ${interviewDate}\n⏰ Waktu: ${interviewTime}\n📍 Lokasi/Tautan: ${interviewLocation}\n📝 Catatan: ${interviewNotes}\n\nMohon konfirmasi kehadiran Anda dengan membalas pesan ini. Terima kasih.\n*Tim Rekruter Industrial*`
     );
-    const phone = interviewApp.candidate_phone || '6281234567890';
+    const phone = interviewApp.candidate_phone || getSupportWhatsAppNumber();
     window.open(`https://wa.me/${phone.replace(/[^0-9]/g, '')}?text=${text}`, '_blank');
   };
 
