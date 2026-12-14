@@ -50,6 +50,13 @@ jobs:
       - name: Install Root Dependencies
         run: npm ci
 
+      - name: Install Frontend Dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Run TypeScript Typecheck
+        run: npm run typecheck
+
       - name: Run Automated Test Suite (QA Gate)
         run: npm test
 
@@ -63,10 +70,6 @@ jobs:
             exit 1
           fi
           echo "✅ Mobile web bundle verified: dist/index.html ($(wc -c < dist/index.html) bytes)"
-
-      - name: Install Frontend Dependencies
-        working-directory: frontend
-        run: npm ci
 
       - name: Build Next.js Web App
         working-directory: frontend
@@ -112,7 +115,11 @@ jobs:
       - name: Build Android Debug APK with Gradle
         working-directory: android
         run: |
+          sed -i 's/\r$//' gradlew
           chmod +x gradlew
+          if [ -n "${ANDROID_HOME:-}" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          fi
           ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Verify & Prepare APK Output
@@ -179,7 +186,7 @@ jobs:
         working-directory: ios/App
         run: |
           # Coba kompilasi archive untuk generic iOS device; jika platform device belum terinstal di runner, fallback otomatis ke generic iOS Simulator
-          xcodebuild archive \
+          rm -rf build && xcodebuild archive \
             -project App.xcodeproj \
             -scheme App \
             -configuration Release \
@@ -191,7 +198,7 @@ jobs:
             AD_HOC_CODE_SIGNING_ALLOWED=YES \
             SKIP_INSTALL=NO \
             || \
-          xcodebuild archive \
+          (rm -rf build && xcodebuild archive \
             -project App.xcodeproj \
             -scheme App \
             -configuration Release \
@@ -201,9 +208,9 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             AD_HOC_CODE_SIGNING_ALLOWED=YES \
-            SKIP_INSTALL=NO \
+            SKIP_INSTALL=NO) \
             || \
-          xcodebuild build \
+          (rm -rf build && xcodebuild build \
             -project App.xcodeproj \
             -scheme App \
             -configuration Release \
@@ -211,7 +218,8 @@ jobs:
             -derivedDataPath "$PWD/build/DerivedData" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY=""
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES)
 
       - name: Verify Archive & Package Payload into app-latest.ipa
         working-directory: ios/App
@@ -527,11 +535,13 @@ jobs:
       - name: Format Release Notes & Bug Fix Changelog
         id: notes
         if: steps.prep.outputs.has_assets == 'true'
+        env:
+          TAG: ${{ steps.prep.outputs.tag }}
+          RELEASE_NOTES: ${{ github.event.inputs.release_notes }}
         run: |
-          TAG="${{ steps.prep.outputs.tag }}"
           NOTES_FILE="./release-dist/RELEASE_NOTES.md"
 
-          cat << 'EOF' > "$NOTES_FILE"
+          cat << EOF > "$NOTES_FILE"
           ## 🚀 Recruiter Industrial Mobile App
 
           Aplikasi mobile resmi Recruiter Industrial untuk platform Android dan iOS.
@@ -539,29 +549,29 @@ jobs:
           ### 📱 Unduh File Aplikasi (Binaries)
           | Platform | File Download | Tipe | Panduan Instalasi |
           | :--- | :--- | :--- | :--- |
-          | 🤖 **Android** | [`recruiter-industrial-${TAG}.apk`](../../releases/download/${TAG}/recruiter-industrial-${TAG}.apk) | `.apk` (Direct) | Download lalu install langsung di perangkat Android |
-          | 🍎 **iOS** | [`recruiter-industrial-${TAG}.ipa`](../../releases/download/${TAG}/recruiter-industrial-${TAG}.ipa) | `.ipa` (Payload) | Unsigned build (Install via TrollStore, AltStore, atau Sideloadly) |
+          | 🤖 **Android** | [\`recruiter-industrial-${TAG}.apk\`](../../releases/download/${TAG}/recruiter-industrial-${TAG}.apk) | \`.apk\` (Direct) | Download lalu install langsung di perangkat Android |
+          | 🍎 **iOS** | [\`recruiter-industrial-${TAG}.ipa\`](../../releases/download/${TAG}/recruiter-industrial-${TAG}.ipa) | \`.ipa\` (Payload) | Unsigned build (Install via TrollStore, AltStore, atau Sideloadly) |
 
           ---
 
           ### 🛠️ Keterangan Perbaikan Bug & Pembaruan:
           EOF
 
-          sed -i "s/\${TAG}/$TAG/g" "$NOTES_FILE"
-
-          if [ -n "${{ github.event.inputs.release_notes }}" ]; then
-            echo "" >> "$NOTES_FILE"
-            echo "#### 📝 Catatan Khusus Rilis Ini:" >> "$NOTES_FILE"
-            echo "${{ github.event.inputs.release_notes }}" >> "$NOTES_FILE"
-            echo "" >> "$NOTES_FILE"
+          if [ -n "$RELEASE_NOTES" ]; then
+            {
+              echo ""
+              echo "#### 📝 Catatan Khusus Rilis Ini:"
+              printf '%s\n' "$RELEASE_NOTES"
+              echo ""
+            } >> "$NOTES_FILE"
           fi
 
           echo "#### 📋 Riwayat Commit / Perbaikan Terkini:" >> "$NOTES_FILE"
           PREV_TAG=$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || git describe --tags --abbrev=0 2>/dev/null || echo "")
           if [ -n "$PREV_TAG" ] && [ "$PREV_TAG" != "$TAG" ]; then
-            git log "${PREV_TAG}..HEAD" --pretty=format:"- %s (\`%h\` oleh @%an)" >> "$NOTES_FILE" || echo "- Pembaruan performa dan perbaikan bug." >> "$NOTES_FILE"
+            git log "${PREV_TAG}..HEAD" --pretty=format:"- %s (\`%h\` oleh @%an)" >> "$NOTES_FILE" 2>/dev/null || echo "- Pembaruan performa dan perbaikan bug." >> "$NOTES_FILE"
           else
-            git log -n 15 --pretty=format:"- %s (\`%h\` oleh @%an)" >> "$NOTES_FILE" || echo "- Rilis inisial aplikasi mobile Recruiter Industrial." >> "$NOTES_FILE"
+            git log -n 15 --pretty=format:"- %s (\`%h\` oleh @%an)" >> "$NOTES_FILE" 2>/dev/null || echo "- Rilis inisial aplikasi mobile Recruiter Industrial." >> "$NOTES_FILE"
           fi
           echo "" >> "$NOTES_FILE"
 
@@ -587,9 +597,15 @@ jobs:
             gh release edit "$TAG" --title "$TITLE" --notes-file RELEASE_NOTES.md
           else
             echo "✨ Membuat release baru di GitHub untuk tag $TAG..."
-            gh release create "$TAG" "${FILES[@]}" \
-              --title "$TITLE" \
-              --notes-file RELEASE_NOTES.md \
-              --generate-notes
+            if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null 2>&1; then
+              gh release create "$TAG" "${FILES[@]}" \
+                --title "$TITLE" \
+                --notes-file RELEASE_NOTES.md
+            else
+              gh release create "$TAG" "${FILES[@]}" \
+                --target "$GITHUB_SHA" \
+                --title "$TITLE" \
+                --notes-file RELEASE_NOTES.md
+            fi
           fi
           echo "🎉 Selesai! Release $TAG berhasil dipublikasikan beserta APK dan IPA."
